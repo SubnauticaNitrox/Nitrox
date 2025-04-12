@@ -2,11 +2,9 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
-using NitroxClient.GameLogic.Spawning.Metadata.Extractor;
 using NitroxClient.GameLogic;
-using NitroxModel.DataStructures.GameLogic.Entities.Metadata;
-using NitroxModel.Helper;
-using NitroxModel.DataStructures;
+using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
@@ -34,9 +32,10 @@ public sealed partial class FleeOnDamage_StopPerform_Patch : NitroxPatch, IDynam
 
     public static void BroadcastChange(Creature creature)
     {
-        if (creature.TryGetNitroxId(out NitroxId creatureId))
+        if (creature.TryGetNitroxId(out NitroxId creatureId)
+            && Resolve<SimulationOwnership>().HasAnyLockType(creatureId))
         {
-            StayAtLeashPositionMetadata metadata = Resolve<StayAtLeastPositionMetadataExtractor>().Extract(creature);
+            StayAtLeashPositionMetadata metadata = new(creature.leashPosition.ToDto());
             Resolve<Entities>().BroadcastMetadataUpdate(creatureId, metadata);
         }
     }

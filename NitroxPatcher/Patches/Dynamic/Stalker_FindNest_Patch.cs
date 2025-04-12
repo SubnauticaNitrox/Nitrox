@@ -1,9 +1,7 @@
 using System.Reflection;
+using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using NitroxClient.GameLogic;
-using NitroxClient.GameLogic.Spawning.Metadata.Extractor;
-using NitroxModel.DataStructures;
-using NitroxModel.DataStructures.GameLogic.Entities.Metadata;
-using NitroxModel.Helper;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
@@ -13,13 +11,12 @@ public sealed partial class Stalker_FindNest_Patch : NitroxPatch, IDynamicPatch
 
     public static bool Prefix(Stalker __instance)
     {
-        if (__instance.TryGetNitroxId(out NitroxId creatureId)
-            && Resolve<SimulationOwnership>().HasAnyLockType(creatureId))
+        if (!__instance.TryGetNitroxId(out NitroxId creatureId))
         {
             return true;
         }
 
-        return false;
+        return Resolve<SimulationOwnership>().HasAnyLockType(creatureId);
     }
 
     public static void Postfix(Stalker __instance, bool __result)
@@ -32,7 +29,7 @@ public sealed partial class Stalker_FindNest_Patch : NitroxPatch, IDynamicPatch
 
         if (__instance.TryGetNitroxId(out NitroxId creatureId))
         {
-            StayAtLeashPositionMetadata metadata = Resolve<StayAtLeastPositionMetadataExtractor>().Extract(__instance);
+            StayAtLeashPositionMetadata metadata = new(__instance.leashPosition.ToDto());
             Resolve<Entities>().BroadcastMetadataUpdate(creatureId, metadata);
         }
     }
