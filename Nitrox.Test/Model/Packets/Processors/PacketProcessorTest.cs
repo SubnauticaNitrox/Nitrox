@@ -1,6 +1,5 @@
 using Nitrox.Model.Core;
 using Nitrox.Model.Packets.Core;
-using Nitrox.Model.Platforms.Discovery;
 using Nitrox.Server.Subnautica;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Server.Subnautica.Models.Packets.Processors;
@@ -66,10 +65,6 @@ namespace Nitrox.Model.Packets.Processors
                                             .Assembly.GetTypes()
                                             .Where(p => p.IsClass && p.IsAbstract && (p.IsAssignableToGenericType(typeof(IAuthPacketProcessor<>)) || p.IsAssignableToGenericType(typeof(IAnonPacketProcessor<>)))));
 
-            if (!GameInstallationFinder.FindGameCached(GameInfo.Subnautica))
-            {
-                throw new DirectoryNotFoundException("Could not find Subnautica installation.");
-            }
             NitroxServiceLocator.InitializeDependencyContainer(new ClientAutoFacRegistrar(), new TestAutoFacRegistrar());
             NitroxServiceLocator.BeginNewLifetimeScope();
 

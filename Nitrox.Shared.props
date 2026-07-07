@@ -22,6 +22,10 @@
 
         <_IsMacOSTarget>false</_IsMacOSTarget>
         <_IsMacOSTarget Condition="'$(RuntimeIdentifier)' == 'osx-x64' Or '$(RuntimeIdentifier)' == 'osx-arm64'">true</_IsMacOSTarget>
+        
+        <!-- Current build environment -->
+        <_IsCI>false</_IsCI>
+        <_IsCI Condition="'$(GITHUB_ACTIONS)' == 'true' Or '$(CI)' == 'true'">true</_IsCI>
     </PropertyGroup>
 
     <!-- Git info properties -->
@@ -33,5 +37,24 @@
         <!-- If detached head, hash is in .git/HEAD file. -->
         <_GitRefHashFilePath Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(_GitRefHashFilePath)', '^[0-9a-fA-F]+$'))">$(_GitRefFilePath)</_GitRefHashFilePath>
         <_GitHash Condition="Exists('$(_GitRefHashFilePath)')">$([System.IO.File]::ReadAllText('$(_GitRefHashFilePath)').Trim())</_GitHash>
+    </PropertyGroup>
+
+    <!-- Game properties (can be overridden with MSBuild properties or environment variables) -->
+    <PropertyGroup>
+        <GameName Condition="'$(GameName)' == ''">$(NITROX_GAME_NAME)</GameName>
+        <GameName Condition="'$(GameName)' == ''">Subnautica</GameName>
+        <GameMinimumVersion Condition="'$(GameMinimumVersion)' == ''">$(NITROX_GAME_MINIMUM_VERSION)</GameMinimumVersion>
+        <GameMinimumVersion Condition="'$(GameMinimumVersion)' == ''">82304</GameMinimumVersion>
+        <GameInstallationPath Condition="'$(GameInstallationPath)' == ''">$(SUBNAUTICA_INSTALLATION_PATH)</GameInstallationPath>
+        <GameDataFolder Condition="'$(GameDataFolder)' == ''">$(NITROX_GAME_DATA_FOLDER)</GameDataFolder>
+        <GameDataFolder Condition="'$(GameDataFolder)' == '' and '$(_IsMacOS)' == 'true'">Resources/Data</GameDataFolder>
+        <GameDataFolder Condition="'$(GameDataFolder)' == ''">Subnautica_Data</GameDataFolder>
+        <GameManagedFolder Condition="'$(GameManagedFolder)' == ''">$(NITROX_GAME_MANAGED_FOLDER)</GameManagedFolder>
+        <GameManagedFolder Condition="'$(GameManagedFolder)' == ''">Managed</GameManagedFolder>
+        <GameManagedDir Condition="'$(GameManagedDir)' == ''">$(NITROX_GAME_MANAGED_DIR)</GameManagedDir>
+        <GameVersionRelativePath Condition="'$(GameVersionRelativePath)' == ''">$(NITROX_GAME_VERSION_RELATIVE_PATH)</GameVersionRelativePath>
+        <GameVersionRelativePath Condition="'$(GameVersionRelativePath)' == ''">StreamingAssets/SNUnmanagedData/plastic_status.ignore</GameVersionRelativePath>
+        <GameVersionFile Condition="'$(GameVersionFile)' == ''">$(NITROX_GAME_VERSION_FILE)</GameVersionFile>
+        <GameVersion Condition="'$(GameVersion)' == ''">$(NITROX_GAME_VERSION)</GameVersion>
     </PropertyGroup>
 </Project>

@@ -24,10 +24,10 @@
     <Target Name="IncludeGameReferences" AfterTargets="FindGameAndIncludeReferences">
         <ItemGroup>
             <Reference Include="FMODUnity">
-                <HintPath>$(GameManagedDir)\FMODUnity.dll</HintPath>
+                <HintPath>$(GameManagedDir)FMODUnity.dll</HintPath>
             </Reference>
             <Reference Include="Sentry">
-                <HintPath>$(GameManagedDir)\Sentry.dll</HintPath>
+                <HintPath>$(GameManagedDir)Sentry.dll</HintPath>
             </Reference>
         </ItemGroup>
     </Target>
