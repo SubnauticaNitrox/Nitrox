@@ -29,14 +29,16 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
     private readonly Dictionary<NitroxId, GameObject> regularEntities = [];
 
     /// <summary>
-    ///     Dictionary of watched entities that follow spline movements.
+    ///     Dictionary of watched entities that use the <see cref="Locomotion" /> behaviour (which is used by both
+    ///     <see cref="SwimBehaviour" /> and <see cref="WalkBehaviour" />).
     /// </summary>
-    private readonly Dictionary<NitroxId, SwimBehaviour> splineEntities = [];
+    private readonly Dictionary<NitroxId, SwimBehaviour> locomotionEntities = [];
 
     /// <summary>
-    ///     Latest registered spline updates from SplineFollowing.GoTo
+    ///     Latest registered locomotion updates from <see cref="SwimBehaviour.GoToInternal(Vector3, Vector3, float)" /> and
+    ///     <see cref="WalkBehaviour.GoToInternal(Vector3, Vector3, float)" />
     /// </summary>
-    private readonly Dictionary<NitroxId, SplineTransformUpdate> splineUpdatesById = [];
+    private readonly Dictionary<NitroxId, LocomotionUpdate> locomotionUpdatesById = [];
 
     /// <summary>
     ///     Reusable list of <see cref="EntityTransformUpdate" />s to avoid reallocating a new list at each broadcast.
@@ -96,18 +98,18 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
         }
 
         // Only send data for entities still simulated by the local player
-        foreach (SplineTransformUpdate splineUpdate in splineUpdatesById.Values)
+        foreach (LocomotionUpdate locomotionUpdate in locomotionUpdatesById.Values)
         {
-            if (simulationOwnership.HasAnyLockType(splineUpdate.Id) && splineEntities.TryGetValue(splineUpdate.Id, out SwimBehaviour swimBehaviour))
+            if (simulationOwnership.HasAnyLockType(locomotionUpdate.Id) && locomotionEntities.TryGetValue(locomotionUpdate.Id, out SwimBehaviour swimBehaviour))
             {
                 Transform entityTransform = swimBehaviour.transform;
-                splineUpdate.Position = entityTransform.position.ToDto();
-                splineUpdate.Rotation = entityTransform.rotation.ToDto();
-                updates.Add(splineUpdate);
+                locomotionUpdate.Position = entityTransform.position.ToDto();
+                locomotionUpdate.Rotation = entityTransform.rotation.ToDto();
+                updates.Add(locomotionUpdate);
             }
         }
 
-        splineUpdatesById.Clear();
+        locomotionUpdatesById.Clear();
     }
 
     public void WatchEntity(NitroxId id)
@@ -130,7 +132,7 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
     {
         if (entityObject.TryGetComponent(out SwimBehaviour swimBehaviour) && swimBehaviour.enabled)
         {
-            splineEntities[nitroxId] = swimBehaviour;
+            locomotionEntities[nitroxId] = swimBehaviour;
         }
         else
         {
@@ -145,14 +147,14 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
 
     /// <summary>
     ///     For each tracked entity, ensures it stays in the right HashSet/Dictionary depending on its state.
-    ///     Either the entity has not spawned (<see cref="notSpawnedEntityIds" />) or it follows a spline (
-    ///     <see cref="splineEntities" />)
+    ///     Either the entity has not spawned (<see cref="notSpawnedEntityIds" />) or it uses locomotion (
+    ///     <see cref="locomotionEntities" />)
     ///     or in the default case (<see cref="regularEntities" />).
     /// </summary>
     private void ReassignEntitiesToLookups()
     {
         // when fishes die, they're only a corpse and their swim behaviour stops functioning
-        splineEntities.RemoveWhere(this, static (self, pair) =>
+        locomotionEntities.RemoveWhere(this, static (self, pair) =>
         {
             SwimBehaviour swimBehaviour = pair.Value;
             if (!swimBehaviour)
@@ -178,7 +180,7 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
             return false;
         });
 
-        // in case a fish was removed from splineEntities (from the above loop), it can be added back in here as a regular entity if required
+        // in case a fish was removed from locomotionEntities (from the above loop), it can be added back in here as a regular entity if required
         // NB: keep this section below the other RemoveWhere sections so it can eventually collect fresh references from the NitroxIds
         notSpawnedEntityIds.RemoveWhere(this, static (self, id) =>
         {
@@ -193,7 +195,7 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
 
     public void StopWatchingEntity(NitroxId id)
     {
-        splineEntities.Remove(id);
+        locomotionEntities.Remove(id);
         regularEntities.Remove(id);
         notSpawnedEntityIds.Remove(id);
     }
@@ -203,12 +205,9 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
         notSpawnedEntityIds.Clear();
     }
 
-    public void RegisterSplineMovementChange(NitroxId id, GameObject gameObject, Vector3 targetPos, Vector3 targetDir, float velocity)
+    public void RegisterLocomotionChange(NitroxId entityId, GameObject gameObject, Vector3 targetPos, Vector3 targetDir, float velocity)
     {
-        if (splineEntities.ContainsKey(id))
-        {
-            splineUpdatesById[id] = new(id, gameObject.transform.position.ToDto(), gameObject.transform.rotation.ToDto(), targetPos.ToDto(), targetDir.ToDto(), velocity);
-        }
+        locomotionUpdatesById[entityId] = new(entityId, gameObject.transform.position.ToDto(), gameObject.transform.rotation.ToDto(), targetPos.ToDto(), targetDir.ToDto(), velocity);
     }
 
     public void RemoveEntityMovementControl(GameObject gameObject, NitroxId entityId)
@@ -233,11 +232,11 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
         Transform entityTransform = gameObject.transform;
         EntityTransformUpdate entityTransformUpdate = null;
 
-        if (splineEntities.ContainsKey(entityId) && gameObject.TryGetComponent(out SplineFollowing splineFollowing))
+        if (locomotionEntities.ContainsKey(entityId) && gameObject.TryGetComponent(out SplineFollowing splineFollowing))
         {
             // Clean up in case there remains an update that wasn't sent yet
-            splineUpdatesById.Remove(entityId);
-            entityTransformUpdate = new SplineTransformUpdate(entityId, entityTransform.position.ToDto(), entityTransform.rotation.ToDto(), splineFollowing.targetPosition.ToDto(), splineFollowing.targetDirection.ToDto(), splineFollowing.medianSpeed);
+            locomotionUpdatesById.Remove(entityId);
+            entityTransformUpdate = new LocomotionUpdate(entityId, entityTransform.position.ToDto(), entityTransform.rotation.ToDto(), splineFollowing.targetPosition.ToDto(), splineFollowing.targetDirection.ToDto(), splineFollowing.medianSpeed);
         }
         else if (regularEntities.ContainsKey(entityId))
         {
