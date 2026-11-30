@@ -45,7 +45,7 @@
         <PackageVersion Include="Nitrox.BinaryPack" Version="2.0.1" />
         <PackageVersion Include="Nitrox.Discovery.MSBuild" Version="0.1.4" />
         <PackageVersion Include="NSubstitute" Version="6.2.0" />
-        <PackageVersion Include="PolySharp" Version="1.16.0" />
+        <PackageVersion Include="PolySharp" Version="1.17.1" />
         <PackageVersion Include="Serilog.Sinks.Async" Version="2.1.0" />
         <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
         <PackageVersion Include="Serilog.Sinks.Map" Version="2.0.0" />
