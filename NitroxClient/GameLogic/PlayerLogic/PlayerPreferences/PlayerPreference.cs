@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Text.Json.Serialization;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic.PlayerLogic.PlayerPreferences
@@ -6,9 +7,13 @@ namespace NitroxClient.GameLogic.PlayerLogic.PlayerPreferences
     [Serializable]
     public class PlayerPreference : IEquatable<PlayerPreference>
     {
+        [JsonInclude]
         public string PlayerName { get; private set; }
+        [JsonInclude]
         public float RedAdditive { get; private set; }
+        [JsonInclude]
         public float GreenAdditive { get; private set; }
+        [JsonInclude]
         public float BlueAdditive { get; private set; }
 
         public PlayerPreference()
@@ -56,6 +61,11 @@ namespace NitroxClient.GameLogic.PlayerLogic.PlayerPreferences
             };
         }
 
+        public Color PreferredColor()
+        {
+            return new Color(RedAdditive, GreenAdditive, BlueAdditive);
+        }
+
         public override bool Equals(object obj)
         {
             if (ReferenceEquals(null, obj))
@@ -86,15 +96,6 @@ namespace NitroxClient.GameLogic.PlayerLogic.PlayerPreferences
                 hashCode = (hashCode * 397) ^ BlueAdditive.GetHashCode();
                 return hashCode;
             }
-        }
-    }
-
-    //LitJson does not seem to be capable of ignoring certain properties.
-    public static class PlayerPreferenceExtensions
-    {
-        public static Color PreferredColor(this PlayerPreference playerPreference)
-        {
-            return new Color(playerPreference.RedAdditive, playerPreference.GreenAdditive, playerPreference.BlueAdditive);
         }
     }
 }
