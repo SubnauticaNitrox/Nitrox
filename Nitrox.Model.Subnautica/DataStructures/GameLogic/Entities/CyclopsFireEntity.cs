@@ -44,6 +44,6 @@ public class CyclopsFireEntity : Entity
 
     public override string ToString()
     {
-        return $"[CyclopsFireEntity Room: {Room}, NodeIndex: {NodeIndex}]";
+        return $"[{nameof(CyclopsFireEntity)} Room: {Room}, NodeIndex: {NodeIndex} {base.ToString()}]";
     }
 }

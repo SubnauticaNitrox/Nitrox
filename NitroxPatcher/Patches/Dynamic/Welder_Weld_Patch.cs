@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
-using NitroxClient.GameLogic;
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
+using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
@@ -59,7 +59,7 @@ public sealed partial class Welder_Weld_Patch : NitroxPatch, IDynamicPatch
             result = newHealth - num;
 
             // Currently we only handle vehicle repairs
-            if (live.TryGetIdOrWarn(out NitroxId id) && (live.GetComponent<Vehicle>()))
+            if (live.TryGetIdOrWarn(out NitroxId id) && live.GetComponent<Vehicle>())
             {
                 if (Resolve<SimulationOwnership>().HasAnyLockType(id))
                 {

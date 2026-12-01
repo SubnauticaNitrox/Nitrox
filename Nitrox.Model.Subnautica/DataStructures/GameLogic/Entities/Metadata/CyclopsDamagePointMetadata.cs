@@ -23,6 +23,6 @@ public class CyclopsDamagePointMetadata : EntityMetadata
 
     public override string ToString()
     {
-        return $"[CyclopsDamagePointMetadata Health: {Health}]";
+        return $"[{nameof(CyclopsDamagePointMetadata)} Health: {Health}]";
     }
 }
