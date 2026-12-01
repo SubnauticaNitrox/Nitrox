@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Collections;
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Helper;
@@ -7,6 +8,7 @@ using NitroxClient.Communication.Packets.Processors.Core;
 using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours;
 using UnityEngine;
+using UWE;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
@@ -32,38 +34,36 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
 
     public Task Process(ClientProcessorContext context, PlayerHeldItemChanged packet)
     {
-        LateProcess(packet, 0);
+        CoroutineHost.StartCoroutine(ProcessWhenReady(packet));
         return Task.CompletedTask;
     }
 
-    private void LateProcess(PlayerHeldItemChanged packet, int count)
+    private IEnumerator ProcessWhenReady(PlayerHeldItemChanged packet)
     {
-        void Reschedule()
+        for (int attempt = 0; attempt <= 10; attempt++)
         {
-            if (count >= 10)
+            if (NitroxEntity.TryGetObjectFrom(packet.ItemId, out GameObject item))
             {
-                Log.Warn($"[{nameof(PlayerHeldItemChangedProcessor)}] Could not find entity with id: {packet.ItemId}.");
-                return;
+                Pickupable pickupable = item.GetComponent<Pickupable>();
+                if (pickupable && pickupable.inventoryItem != null)
+                {
+                    Process(packet, item, pickupable);
+                    yield break;
+                }
             }
 
-            // The item entity may have just been spawned by another client and may not exist for us.
-            // Wait up to 10 frames for it to spawn, and only then conclude that it doesn't exist.
-            InvokeHelper.InvokeNextFrame(() => LateProcess(packet, count + 1));
+            if (attempt < 10)
+            {
+                // The item entity may have just been spawned by another client.
+                yield return null;
+            }
         }
 
-        if (!NitroxEntity.TryGetObjectFrom(packet.ItemId, out GameObject item))
-        {
-            Reschedule();
-            return;
-        }
+        Log.Warn($"[{nameof(PlayerHeldItemChangedProcessor)}] Could not find entity with id: {packet.ItemId}.");
+    }
 
-        Pickupable pickupable = item.GetComponent<Pickupable>();
-        if (!pickupable || pickupable.inventoryItem == null)
-        {
-            Reschedule();
-            return;
-        }
-
+    private void Process(PlayerHeldItemChanged packet, GameObject item, Pickupable pickupable)
+    {
         if (!playerManager.TryFind(packet.SessionId, out RemotePlayer player))
         {
             Log.Warn($"[{nameof(PlayerHeldItemChangedProcessor)}] Could not find player with session id: {packet.SessionId}.");
