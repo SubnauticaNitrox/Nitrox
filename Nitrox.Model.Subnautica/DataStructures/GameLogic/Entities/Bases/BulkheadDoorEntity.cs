@@ -49,6 +49,6 @@ public class BulkheadDoorEntity : GlobalRootEntity
 
     public override string ToString()
     {
-        return $"[BulkheadDoorEntity Id: {Id}, ParentId: {ParentId}, Face: {Face}, Metadata: {Metadata}]";
+        return $"[{nameof(BulkheadDoorEntity)} Id: {Id}, ParentId: {ParentId}, Face: {Face}, Metadata: {Metadata}]";
     }
 }

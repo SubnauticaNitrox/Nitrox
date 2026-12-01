@@ -1,19 +1,18 @@
 using System.Collections.Generic;
 using System.Linq;
 using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Bases;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication;
-using NitroxClient.Communication.Abstract;
-using NitroxClient.GameLogic;
 using UnityEngine;
 
 namespace NitroxClient.MonoBehaviours;
 
 /// <summary>
-/// Gives the bulkhead doors of a <see cref="Base"/> their <see cref="BulkheadDoorEntity"/> id, and assigns it back after each <see cref="Base.RebuildGeometry"/>.
+/// Saves the bulkhead doors NitroxEntity of a <see cref="Base"/> to assign them back after each <see cref="Base.RebuildGeometry"/>.
 /// </summary>
 /// <remarks>
 /// Doors are created by <see cref="Base.BuildCorridorGeometry"/> and have no identity of their own, unlike wreck doors which are spawned from server entities.
@@ -22,10 +21,9 @@ namespace NitroxClient.MonoBehaviours;
 /// </remarks>
 public class BulkheadDoorManager : MonoBehaviour
 {
-    private const int DIRECTION_COUNT = 6;
-
     private Base @base;
     private readonly Dictionary<NitroxBaseFace, BulkheadDoorEntity> doorsByFace = new();
+    public BulkheadDoorEntity LatestRegisteredDoor { get; private set; }
 
     public void Awake()
     {
@@ -48,80 +46,54 @@ public class BulkheadDoorManager : MonoBehaviour
 
     private void OnPostRebuildGeometry(Base _)
     {
-        // The rebuilt doors are new GameObjects, but the game restored their state from the base's faces
-        AssignIds(false);
+        foreach (BulkheadDoorEntity entity in doorsByFace.Values)
+        {
+            AssignNitroxEntityToDoor(entity);
+        }
     }
 
-    /// <summary>
-    /// Called when a player toggled a door of this base.
-    /// </summary>
-    public void OnDoorStateChanged(BulkheadDoor door, bool opened)
+    /// <param name="gridFace">Face of the door in the base's current grid</param>
+    /// <returns>The door's GameObject if it was found</returns>
+    public Optional<GameObject> RegisterDoor(Base.Face gridFace, NitroxId doorId)
     {
-        BulkheadDoorMetadata metadata = new(opened);
-        if (door.TryGetNitroxId(out NitroxId doorId))
-        {
-            this.Resolve<Entities>().BroadcastMetadataUpdate(doorId, metadata);
-            return;
-        }
+        @base.TryGetNitroxId(out NitroxId baseId);
+        Base.Face anchoredFace = gridFace;
+        anchoredFace.cell -= @base.GetAnchor();
+        NitroxBaseFace face = anchoredFace.ToDto();
 
-        if (!@base.TryGetNitroxId(out NitroxId baseId))
-        {
-            Log.WarnOnce($"[{nameof(BulkheadDoorManager)}] Base {@base.name} has no NitroxEntity, its bulkhead doors can't be synced");
-            return;
-        }
-        if (!TryGetFace(door, out NitroxBaseFace face))
-        {
-            Log.Warn($"[{nameof(BulkheadDoorManager)}] Couldn't find the face of bulkhead door {door.name} in base {baseId}");
-            return;
-        }
-
-        // First interaction with this door: it gets an entity (state included), the server dedupes concurrent registrations
-        BulkheadDoorEntity entity = new(new NitroxId(), baseId, face, metadata);
+        BulkheadDoorEntity entity = new(doorId, baseId, face, new BulkheadDoorMetadata(IsOpened(face)));
         doorsByFace[face] = entity;
-        NitroxEntity.SetNewId(door.gameObject, entity.Id);
-        this.Resolve<IPacketSender>().Send(new BulkheadDoorRegistered(entity));
+        LatestRegisteredDoor = entity;
+        return Optional.OfNullable(AssignNitroxEntityToDoor(entity));
+    }
+
+    /// <param name="face">Anchor-relative face of the door</param>
+    /// <returns>The id of the removed door, or null if there was none on this face</returns>
+    public NitroxId DeregisterDoor(NitroxBaseFace face)
+    {
+        if (doorsByFace.TryGetValue(face, out BulkheadDoorEntity entity))
+        {
+            doorsByFace.Remove(face);
+            return entity.Id;
+        }
+        return null;
     }
 
     /// <summary>
-    /// Registers (or replaces) the entity of a door, and applies its state.
+    /// Replaces the registered doors by the provided ones, and applies their state.
     /// </summary>
-    public void RegisterDoor(BulkheadDoorEntity entity)
-    {
-        doorsByFace[entity.Face] = entity;
-        AssignIds(true);
-    }
-
     public void LoadDoors(IEnumerable<BulkheadDoorEntity> doorEntities)
     {
         doorsByFace.Clear();
-        foreach (BulkheadDoorEntity doorEntity in doorEntities)
+        foreach (BulkheadDoorEntity entity in doorEntities)
         {
-            doorsByFace[doorEntity.Face] = doorEntity;
-        }
-        AssignIds(true);
-    }
+            doorsByFace[entity.Face] = entity;
 
-    /// <returns>The registered doors still having a bulkhead on their face</returns>
-    public List<BulkheadDoorEntity> GetSavedDoors()
-    {
-        return doorsByFace.Values.Where(door => IsBulkhead(door.Face)).ToList();
-    }
-
-    private void AssignIds(bool applyState)
-    {
-        foreach (BulkheadDoorEntity entity in doorsByFace.Values)
-        {
-            Transform faceObject = @base.FindFaceObject(ToBaseFace(entity.Face));
-            if (!faceObject || !faceObject.TryGetComponentInChildren(out BulkheadDoor door, true))
-            {
-                continue;
-            }
-
-            NitroxEntity.SetNewId(door.gameObject, entity.Id);
-            if (applyState && entity.Metadata is BulkheadDoorMetadata metadata && door.opened != metadata.Opened)
+            GameObject doorObject = AssignNitroxEntityToDoor(entity);
+            if (doorObject && doorObject.TryGetComponent(out BulkheadDoor door) &&
+                entity.Metadata is BulkheadDoorMetadata metadata && door.opened != metadata.Opened)
             {
                 using (PacketSuppressor<EntityMetadataUpdate>.Suppress())
-                using (PacketSuppressor<BulkheadDoorRegistered>.Suppress())
                 {
                     door.SetState(metadata.Opened);
                 }
@@ -129,41 +101,32 @@ public class BulkheadDoorManager : MonoBehaviour
         }
     }
 
-    private bool TryGetFace(BulkheadDoor door, out NitroxBaseFace face)
+    /// <returns>The registered doors still having a bulkhead on their face, with their current state</returns>
+    public List<BulkheadDoorEntity> GetSavedDoors()
     {
-        face = default;
-
-        // Cell objects are direct children of the base, the face piece holding the door is one of their children
-        Transform cellObject = door.transform;
-        while (cellObject && cellObject.parent != @base.transform)
+        List<BulkheadDoorEntity> savedDoors = doorsByFace.Values.Where(entity => IsBulkhead(entity.Face)).ToList();
+        foreach (BulkheadDoorEntity entity in savedDoors)
         {
-            cellObject = cellObject.parent;
+            entity.Metadata = new BulkheadDoorMetadata(IsOpened(entity.Face));
         }
-        if (!cellObject || @base.FindCellObject(cellObject) is not Int3 cell)
+        return savedDoors;
+    }
+
+    private GameObject AssignNitroxEntityToDoor(BulkheadDoorEntity entity)
+    {
+        Transform faceObject = @base.FindFaceObject(ToBaseFace(entity.Face));
+        if (!faceObject || !faceObject.TryGetComponentInChildren(out BulkheadDoor door, true))
         {
-            return false;
+            return null;
         }
 
-        for (int direction = 0; direction < DIRECTION_COUNT; direction++)
-        {
-            Base.Face candidate = new(cell, (Base.Direction)direction);
-            if (!Base.IsBulkhead(@base.GetFace(candidate)))
-            {
-                continue;
-            }
-
-            Transform faceObject = @base.FindFaceObject(candidate);
-            if (faceObject && door.transform.IsChildOf(faceObject))
-            {
-                candidate.cell -= @base.GetAnchor();
-                face = candidate.ToDto();
-                return true;
-            }
-        }
-        return false;
+        NitroxEntity.SetNewId(door.gameObject, entity.Id);
+        return door.gameObject;
     }
 
     private bool IsBulkhead(NitroxBaseFace face) => Base.IsBulkhead(@base.GetFace(ToBaseFace(face)));
+
+    private bool IsOpened(NitroxBaseFace face) => @base.GetFace(ToBaseFace(face)) == Base.FaceType.BulkheadOpened;
 
     private Base.Face ToBaseFace(NitroxBaseFace face)
     {
