@@ -7,7 +7,9 @@ using Nitrox.Model.Packets;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.GameLogic.ChatUI;
 using NitroxClient.Unity.Helper;
+using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace NitroxClient.MonoBehaviours.Gui.Chat
@@ -22,8 +24,8 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
         private Image[] backgroundImages;
         private CanvasGroup canvasGroup;
         private Coroutine? fadeCoroutine;
-        private InputField inputField = null!;
-        private Text backgroundText = null!;
+        private TMP_InputField inputField = null!;
+        private TMP_Text backgroundText = null!;
         private GameObject logEntryPrefab;
         private string lastInputText = "";
 
@@ -37,7 +39,7 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
             set
             {
                 inputField.text = value;
-                inputField.caretPosition = value.Length;
+                inputField.stringPosition = value.Length;
             }
         }
 
@@ -80,7 +82,8 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
                 }
                 if (!string.IsNullOrWhiteSpace(AutoCompleteText))
                 {
-                    if (UnityEngine.Input.GetKeyDown(KeyCode.Tab) || (UnityEngine.Input.GetKeyDown(KeyCode.RightArrow) && inputField.caretPosition == InputText.Length))
+                    Keyboard keyboard = Keyboard.current;
+                    if (keyboard != null && (keyboard.tabKey.wasPressedThisFrame || (keyboard.rightArrowKey.wasPressedThisFrame && inputField.stringPosition == InputText.Length)))
                     {
                         InputText = AutoCompleteText;
                         AutoCompleteText = "";
@@ -100,7 +103,9 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
             GetComponentsInChildren<Button>()[0].onClick.AddListener(ToggleBackgroundTransparency);
             GetComponentsInChildren<Button>()[1].gameObject.AddComponent<PlayerChatPinButton>();
 
-            inputField = GetComponentInChildren<InputField>();
+            inputField = GetComponentInChildren<TMP_InputField>();
+            // Selecting all text on focus made the next keystroke wipe the message whenever the field got re-focused (#2925).
+            inputField.onFocusSelectAll = false;
             backgroundText = Instantiate(inputField.textComponent, inputField.textComponent.transform.parent);
             backgroundText.color = Color.gray;
             inputField.onValidateInput = OnValidateInput;

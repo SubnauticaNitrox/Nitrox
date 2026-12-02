@@ -1,18 +1,18 @@
-﻿using NitroxClient.GameLogic.ChatUI;
+using NitroxClient.GameLogic.ChatUI;
+using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace NitroxClient.MonoBehaviours.Gui.Chat
 {
     public class PlayerChatLogItem : MonoBehaviour
     {
-        private Text playerName;
-        private Text time;
-        private Text message;
+        private TMP_Text playerName;
+        private TMP_Text time;
+        private TMP_Text message;
 
         private void SetupComponents()
         {
-            Text[] textFields = gameObject.GetComponentsInChildren<Text>();
+            TMP_Text[] textFields = gameObject.GetComponentsInChildren<TMP_Text>();
             playerName = textFields[0];
             time = textFields[1];
             message = textFields[2];

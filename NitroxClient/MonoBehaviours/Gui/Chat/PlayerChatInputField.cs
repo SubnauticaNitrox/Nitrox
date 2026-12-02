@@ -2,9 +2,10 @@ using System.Collections;
 using System.Collections.Generic;
 using NitroxClient.GameLogic.ChatUI;
 using NitroxClient.GameLogic.Settings;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.UI;
+using UnityEngine.InputSystem;
 
 namespace NitroxClient.MonoBehaviours.Gui.Chat
 {
@@ -14,7 +15,7 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
         private bool selected;
         private static float timeLeftUntilAutoClose;
         public static bool FreezeTime;
-        public InputField InputField;
+        public TMP_InputField InputField;
 
         // Chat history
         private const int historyLength = 32; // 2^5 messages availables :D
@@ -85,11 +86,17 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
 
             if (selected)
             {
-                if (UnityEngine.Input.GetKey(KeyCode.Return) || UnityEngine.Input.GetKey(KeyCode.KeypadEnter))
+                Keyboard keyboard = Keyboard.current;
+                if (keyboard == null)
+                {
+                    return;
+                }
+
+                if (keyboard.enterKey.isPressed || keyboard.numpadEnterKey.isPressed)
                 {
                     if (!string.IsNullOrWhiteSpace(InputField.text))
                     {
-                        if (UnityEngine.Input.GetKey(KeyCode.LeftShift))
+                        if (keyboard.leftShiftKey.isPressed)
                         {
                             if (!InputField.text.EndsWith("\n"))
                             {
@@ -127,7 +134,7 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
 
                 // Chat history stuff
                 // GetKeyDown means it's only getting executed once per press
-                if (UnityEngine.Input.GetKeyDown(KeyCode.UpArrow))
+                if (keyboard.upArrowKey.wasPressedThisFrame)
                 {
                     // If we're currently on the newest message, we want to save it to be able to come back to it (a ghost message)
                     if (sentMessagesIndex == sentMessages.Count && sentMessages.Count > 0)
@@ -137,7 +144,7 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
                     }
                     sentMessagesIndex--;
                 }
-                else if(UnityEngine.Input.GetKeyDown(KeyCode.DownArrow))
+                else if (keyboard.downArrowKey.wasPressedThisFrame)
                 {
                     // We shouldn't execute this check if we're already on top of the list
                     if (sentMessagesIndex < sentMessages.Count)
