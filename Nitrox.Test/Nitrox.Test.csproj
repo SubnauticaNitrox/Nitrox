@@ -24,7 +24,6 @@
         </PackageReference>
         <PackageReference Include="MSTest" />
         <PackageReference Include="NSubstitute" />
-        <PackageReference Include="System.Text.Json" />
     </ItemGroup>
 
     <ItemGroup>
