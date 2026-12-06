@@ -445,7 +445,9 @@ internal sealed partial class ServerEntry : ObservableObject
                 }
                 if (isEmbeddedMode)
                 {
+                    // A switch without a value is ignored by the server's command line configuration
                     startInfo.ArgumentList.Add("--embedded");
+                    startInfo.ArgumentList.Add("true");
                 }
                 Log.Info($"Starting server:{Environment.NewLine}File: {startInfo.FileName}{Environment.NewLine}Working directory: {startInfo.WorkingDirectory}{Environment.NewLine}Arguments: {string.Join(", ", startInfo.ArgumentList)}");
 
