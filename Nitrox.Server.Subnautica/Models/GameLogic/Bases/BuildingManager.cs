@@ -119,7 +119,8 @@ internal sealed class BuildingManager
                 }
                 else
                 {
-                    entityRegistry.RemoveEntity(entity.Id);
+                    // Also out of its cell, which is what a joining player is sent
+                    worldEntityManager.TryDestroyEntity(entity.Id, out _);
                 }
             }
 
