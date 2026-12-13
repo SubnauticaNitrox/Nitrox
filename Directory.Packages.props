@@ -5,7 +5,7 @@
     </PropertyGroup>
     <PropertyGroup>
         <AvaloniaVersion>12.1.6</AvaloniaVersion>
-        <NetSdkVersion>11.0.0</NetSdkVersion>
+        <NetSdkVersion>11.0.1</NetSdkVersion>
     </PropertyGroup>
     <ItemGroup>
         <PackageVersion Include="AssetsTools.NET" Version="3.0.0-preview1" />
@@ -28,10 +28,9 @@
         <PackageVersion Include="HarmonyX" Version="2.10.0" />
         <PackageVersion Include="JetBrains.Annotations" Version="2026.2.0" />
         <PackageVersion Include="LiteNetLib" Version="[1.3.5]" />
-        <PackageVersion Include="MagicOnion.Abstractions" Version="7.11.0" />
-        <PackageVersion Include="MagicOnion.Client" Version="7.11.0" />
-        <PackageVersion Include="MagicOnion.Server" Version="7.11.0" />
-        <PackageVersion Include="MessagePack" Version="3.1.12" />
+        <PackageVersion Include="MagicOnion.Abstractions" Version="7.12.0" />
+        <PackageVersion Include="MagicOnion.Client" Version="7.12.0" />
+        <PackageVersion Include="MagicOnion.Server" Version="7.12.0" />
         <PackageVersion Include="Microsoft.Extensions.Hosting" Version="$(NetSdkVersion)" />
         <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="$(NetSdkVersion)" />
         <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="$(NetSdkVersion)" />
