@@ -22,6 +22,8 @@ public sealed partial class BaseDeconstructable_Deconstruct_Patch : NitroxPatch,
 
     private static TemporaryBuildData Temp => BuildingHandler.Main.Temp;
     private static BuildPieceIdentifier cachedPieceIdentifier;
+    // Anchor-relative so that it stays valid after the base is modified by the deconstruction
+    private static NitroxBaseFace? cachedAnchoredFace;
 
     public static readonly InstructionsPattern BaseDeconstructInstructionPattern1 = new()
     {
@@ -67,6 +69,14 @@ public sealed partial class BaseDeconstructable_Deconstruct_Patch : NitroxPatch,
     public static void Prefix(BaseDeconstructable __instance)
     {
         BuildUtils.TryGetIdentifier(__instance, out cachedPieceIdentifier, null, __instance.face);
+
+        cachedAnchoredFace = null;
+        if (__instance.face.HasValue && __instance.deconstructedBase)
+        {
+            Base.Face anchoredFace = __instance.face.Value;
+            anchoredFace.cell -= __instance.deconstructedBase.GetAnchor();
+            cachedAnchoredFace = anchoredFace.ToDto();
+        }
     }
 
     public static void PieceDeconstructed(BaseDeconstructable baseDeconstructable, ConstructableBase constructableBase, Base @base, bool destroyed)
@@ -109,6 +119,10 @@ public sealed partial class BaseDeconstructable_Deconstruct_Patch : NitroxPatch,
             {
                 moonpoolManager.DeregisterMoonpool(constructableBase.transform);
             }
+            else if (constructableBase.techType.Equals(TechType.BaseBulkhead))
+            {
+                DeregisterBulkheadDoor(@base);
+            }
 
             NitroxEntity.SetNewId(constructableBase.gameObject, Temp.Id);
             // We don't need to go any further
@@ -138,6 +152,9 @@ public sealed partial class BaseDeconstructable_Deconstruct_Patch : NitroxPatch,
                     {
                         pieceId = moonpoolManager.DeregisterMoonpool(constructableBase.transform); // pieceId can still be null
                     }
+                    break;
+                case TechType.BaseBulkhead:
+                    pieceId = DeregisterBulkheadDoor(@base); // pieceId can still be null
                     break;
                 case TechType.BaseMapRoom:
                     Int3 mapRoomFunctionalityCell = BuildUtils.GetMapRoomFunctionalityCell(constructableBase.model.GetComponent<BaseGhost>());
@@ -196,5 +213,14 @@ public sealed partial class BaseDeconstructable_Deconstruct_Patch : NitroxPatch,
         Resolve<IPacketSender>().Send(pieceDeconstructed);
 
         Temp.Dispose();
+    }
+
+    private static NitroxId DeregisterBulkheadDoor(Base @base)
+    {
+        if (cachedAnchoredFace.HasValue && @base.TryGetComponent(out BulkheadDoorManager bulkheadDoorManager))
+        {
+            return bulkheadDoorManager.DeregisterDoor(cachedAnchoredFace.Value);
+        }
+        return null;
     }
 }

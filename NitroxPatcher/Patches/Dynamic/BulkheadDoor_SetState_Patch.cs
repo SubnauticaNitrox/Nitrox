@@ -9,7 +9,8 @@ namespace NitroxPatcher.Patches.Dynamic;
 /// <summary>
 /// Synchronizes bulkhead door state changes across players.
 /// Patches SetState instead of OnHandClick to catch both immediate and cinematic door opening modes.
-/// The BulkheadDoor component is on a child object, so we look up the hierarchy for the NitroxEntity.
+/// Wreck doors are spawned from server entities and carry their own NitroxEntity (on a parent object).
+/// Doors built into a base don't: they are given one by <see cref="BulkheadDoorManager"/>.
 /// </summary>
 public sealed partial class BulkheadDoor_SetState_Patch : NitroxPatch, IDynamicPatch
 {
@@ -29,6 +30,20 @@ public sealed partial class BulkheadDoor_SetState_Patch : NitroxPatch, IDynamicP
             return;
         }
 
+        // Check if the door is a child of a base
+        if (__instance.TryGetComponentInParent(out Base _, true))
+        {
+            // The game only subscribes to onStateChange once a base door is fully set up, so a null one means the door is being
+            // built by the base geometry (BulkheadDoor.Awake and Base.BuildCorridorGeometry both call SetState), not toggled by a player.
+            // The door carries its own id, its parents' one would be the base's
+            if (__instance.onStateChange != null && __instance.TryGetNitroxId(out NitroxId doorId))
+            {
+                Resolve<Entities>().BroadcastMetadataUpdate(doorId, new BulkheadDoorMetadata(open));
+            }
+            return;
+        }
+
+        // Check if the door is a Nitrox entity (wreck doors)
         if (__instance.TryGetComponentInParent(out NitroxEntity entity, true))
         {
             BulkheadDoorMetadata metadata = new(open);

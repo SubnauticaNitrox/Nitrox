@@ -204,6 +204,13 @@ internal sealed class BuildingManager
                 childEntity.Cell = updatedMoonpool.Value;
             }
         }
+        foreach (KeyValuePair<NitroxId, NitroxBaseFace> updatedBulkheadDoor in updateBase.UpdatedBulkheadDoors)
+        {
+            if (entityRegistry.TryGetEntityById(updatedBulkheadDoor.Key, out BulkheadDoorEntity childEntity))
+            {
+                childEntity.Face = updatedBulkheadDoor.Value;
+            }
+        }
         foreach (KeyValuePair<NitroxId, NitroxInt3> updatedMapRoom in updateBase.UpdatedMapRooms)
         {
             if (entityRegistry.TryGetEntityById(updatedMapRoom.Key, out MapRoomEntity childEntity))
