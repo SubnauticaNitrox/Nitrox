@@ -267,23 +267,10 @@
             <!--  Navigated content (right side)  -->
             <ContentControl
                 Classes="content"
-                Content="{Binding ActiveViewModel, TargetNullValue='No view set. You should not see this message.'}"
+                Content="{Binding ActiveViewModel}"
                 Grid.Column="1">
                 <ContentControl.ContentTemplate>
                     <design:MultiDataTemplate UseCache="False">
-                        <!--  Null view (which will be a string, see TargetNullValue)  -->
-                        <DataTemplate x:DataType="system:String">
-                            <TextBox
-                                Focusable="False"
-                                FontSize="24"
-                                FontWeight="Bold"
-                                HorizontalAlignment="Center"
-                                IsHitTestVisible="False"
-                                IsReadOnly="True"
-                                Text="{Binding}"
-                                TextWrapping="Wrap"
-                                VerticalAlignment="Center" />
-                        </DataTemplate>
                         <!-- Loading view -->
                         <DataTemplate x:DataType="system:Uri">
                             <Svg Path="{Binding AbsolutePath}" Classes="theme" Height="50"

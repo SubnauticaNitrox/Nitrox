@@ -13,20 +13,14 @@ namespace Nitrox.Launcher.Models.Controls;
 /// <remarks>
 ///     Looks similar to YouTube video layout.
 /// </remarks>
-public class FittingWrapPanel : Panel, INavigableContainer
+public partial class FittingWrapPanel : Panel, INavigableContainer
 {
-    public static readonly StyledProperty<double> MinItemWidthProperty =
-        AvaloniaProperty.Register<WrapPanel, double>(nameof(MinItemWidth), 100);
-
-    public double MinItemWidth
-    {
-        get => GetValue(MinItemWidthProperty);
-        set => SetValue(MinItemWidthProperty, value);
-    }
+    [GeneratedStyledProperty(DefaultValue = 100d)]
+    public partial double MinItemWidth { get; set; }
 
     static FittingWrapPanel()
     {
-        AffectsMeasure<WrapPanel>(MinItemWidthProperty);
+        AffectsMeasure<FittingWrapPanel>(MinItemWidthProperty);
     }
 
     /// <inheritdoc />

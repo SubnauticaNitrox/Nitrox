@@ -15,19 +15,13 @@ namespace Nitrox.Launcher.Models.Controls;
 /// <remarks>
 ///     Based off of GrayscaleControl
 /// </remarks>
-public sealed class BlurControl : Decorator
+public sealed partial class BlurControl : Decorator
 {
-    public static readonly StyledProperty<float> BlurStrengthProperty =
-        AvaloniaProperty.Register<BlurControl, float>(nameof(BlurStrength), 5);
-
     /// <summary>
     ///     Sets or gets how strong the blur should be. Defaults to 5.
     /// </summary>
-    public float BlurStrength
-    {
-        get => GetValue(BlurStrengthProperty);
-        set => SetValue(BlurStrengthProperty, value);
-    }
+    [GeneratedStyledProperty(DefaultValue = 5f)]
+    public partial float BlurStrength { get; set; }
 
     static BlurControl()
     {

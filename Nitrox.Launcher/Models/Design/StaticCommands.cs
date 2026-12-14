@@ -68,7 +68,7 @@ internal static class StaticCommands
             obj switch
             {
                 Visual v => v.GetWindow(),
-                _ => ((IClassicDesktopStyleApplicationLifetime)Application.Current?.ApplicationLifetime)?.Windows.FirstOrDefault()
+                _ => (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows.FirstOrDefault()
             };
     }
 }

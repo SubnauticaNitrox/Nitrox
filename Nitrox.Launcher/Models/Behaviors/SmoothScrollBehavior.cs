@@ -15,7 +15,7 @@ using Avalonia.Xaml.Interactivity;
 
 namespace Nitrox.Launcher.Models.Behaviors;
 
-public class SmoothScrollBehavior : StyledElementBehavior<ScrollViewer>
+public partial class SmoothScrollBehavior : StyledElementBehavior<ScrollViewer>
 {
     public enum ChangeSize
     {
@@ -25,38 +25,20 @@ public class SmoothScrollBehavior : StyledElementBehavior<ScrollViewer>
 
     private const double ANIMATION_DURATION = 170; // animation duration in milliseconds
 
-    /// <summary>
-    ///     ScrollStepSize DirectProperty definition
-    /// </summary>
-    public static readonly DirectProperty<SmoothScrollBehavior, double> ScrollStepSizeProperty =
-        AvaloniaProperty.RegisterDirect<SmoothScrollBehavior, double>($"{nameof(ScrollStepSize)}Property",
-                                                                                      o => o.ScrollStepSize,
-                                                                                      (o, v) => o.ScrollStepSize = v);
-
-    public static readonly StyledProperty<ChangeSize> ScrollChangeSizeProperty =
-        AvaloniaProperty.Register<SmoothScrollBehavior, ChangeSize>(nameof(ScrollChangeSize));
-
     private DateTime animationStartTime;
 
     private bool isAnimating;
 
     private ScrollContentPresenter? scp;
 
-    private double scrollStepSize = 100;
     private double startOffset;
     private double targetOffset;
 
-    public double ScrollStepSize
-    {
-        get => scrollStepSize;
-        set => SetAndRaise(ScrollStepSizeProperty, ref scrollStepSize, value);
-    }
+    [GeneratedDirectProperty]
+    public partial double ScrollStepSize { get; set; } = 100;
 
-    public ChangeSize ScrollChangeSize
-    {
-        get => GetValue(ScrollChangeSizeProperty);
-        set => SetValue(ScrollChangeSizeProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial ChangeSize ScrollChangeSize { get; set; }
 
     protected override void OnAttached()
     {

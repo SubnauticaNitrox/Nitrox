@@ -38,7 +38,7 @@ public abstract partial class ModalViewModelBase : ObservableValidator, IMessage
         {
             SelectedOption = buttonOptions;
         }
-        ((IClassicDesktopStyleApplicationLifetime)Application.Current?.ApplicationLifetime)?.Windows.FirstOrDefault(w => w.DataContext == this)?.CloseByUser(this);
+        (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows.FirstOrDefault(w => w.DataContext == this)?.CloseByUser(this);
     }
 
     public virtual void Dispose()
