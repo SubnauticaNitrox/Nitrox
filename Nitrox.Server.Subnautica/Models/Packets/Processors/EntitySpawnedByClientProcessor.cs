@@ -19,6 +19,14 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
     {
         Entity entity = packet.Entity;
 
+        // A world entity coming back as something else (an item moved straight from the world into a container, for example) or elsewhere
+        // must leave the cell it was tracked in: the registry only swaps the entity, so the old one would stay in that cell, spawning
+        // again for whoever loads it, and impossible to pick up for good.
+        if (entityRegistry.TryGetEntityById(entity.Id, out WorldEntity previousWorldEntity))
+        {
+            worldEntityManager.StopTrackingEntity(previousWorldEntity);
+        }
+
         // If the entity already exists in the registry, it is fine to update.  This is a normal case as the player
         // may have an item in their inventory (that the registry knows about) then wants to spawn it into the world.
         entityRegistry.AddOrUpdate(entity);
