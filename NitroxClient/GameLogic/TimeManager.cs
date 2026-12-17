@@ -135,6 +135,12 @@ public partial class TimeManager
             AttemptNtpSync();
         }
 
+        // A time update can arrive while the game scene is still loading; DayNightCycle_Update_Patch applies the stored time once it exists
+        if (!DayNightCycle.main)
+        {
+            return;
+        }
+
         // We don't want to have a big DeltaTime when processing a time skip so we calculate it beforehands
         float deltaTimeBefore = DeltaTime;
         DayNightCycle.main.timePassedAsDouble = CalculateCurrentTime();
