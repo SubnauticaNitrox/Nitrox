@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using Nitrox.Model.Networking;
 using Nitrox.Server.Subnautica.Models.AppEvents;
 using Nitrox.Server.Subnautica.Models.AppEvents.Core;
@@ -27,9 +28,14 @@ internal sealed class TimeService(IPacketSender packetSender, NtpSyncer ntpSynce
     private const int RESYNC_INTERVAL_SECONDS = 60;
 
     /// <summary>
-    ///     Time in seconds between each ntp connection attempt.
+    ///     Time in seconds before the first ntp connection retry. Doubles after each failed retry (exponential backoff).
     /// </summary>
     private const int NTP_RETRY_INTERVAL_SECONDS = 60;
+
+    /// <summary>
+    ///     Longest time in seconds between two ntp connection attempts.
+    /// </summary>
+    private const int NTP_MAX_RETRY_INTERVAL_SECONDS = 300;
 
     private readonly ILogger<TimeService> logger = logger;
     private readonly ILoggerFactory loggerFactory = loggerFactory;
@@ -139,7 +145,8 @@ internal sealed class TimeService(IPacketSender packetSender, NtpSyncer ntpSynce
         {
             if (!onlineMode)
             {
-                // until we get online even once, we'll retry the ntp sync sequence every NTP_RETRY_INTERVAL
+                // until we get online even once, we'll retry the ntp sync sequence, less and less often
+                logger.ZLogWarning($"Could not reach any time server. Retrying silently in {NTP_RETRY_INTERVAL_SECONDS}s, then less often");
                 StartNtpTimer();
             }
         }, loggerFactory.CreateLogger<NtpSyncer>());
@@ -177,7 +184,7 @@ internal sealed class TimeService(IPacketSender packetSender, NtpSyncer ntpSynce
     {
         Timer retryTimer = new(TimeSpan.FromSeconds(NTP_RETRY_INTERVAL_SECONDS).TotalMilliseconds)
         {
-            AutoReset = true,
+            AutoReset = false,
         };
         retryTimer.Elapsed += delegate
         {
@@ -188,8 +195,12 @@ internal sealed class TimeService(IPacketSender packetSender, NtpSyncer ntpSynce
                 if (onlineMode)
                 {
                     retryTimer.Close();
+                    logger.ZLogInformation($"Reached a time server, time sync is online");
+                    return;
                 }
-            }, loggerFactory.CreateLogger<NtpSyncer>());
+                retryTimer.Interval = double.Min(retryTimer.Interval * 2, TimeSpan.FromSeconds(NTP_MAX_RETRY_INTERVAL_SECONDS).TotalMilliseconds);
+                retryTimer.Start();
+            }, NullLogger<NtpSyncer>.Instance); // The first sequence already logged why it failed
             ntpSyncer.RequestNtpService();
         };
         retryTimer.Start();
