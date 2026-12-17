@@ -89,6 +89,18 @@ public static class NitroxEnvironment
         }
     }
 
+    public static bool IsCI
+    {
+        get
+        {
+#if CI
+            return true;
+#else
+            return false;
+#endif
+        }
+    }
+
     /// <summary>
     ///     Gets the current platform name (windows, linux, macos).
     /// </summary>
