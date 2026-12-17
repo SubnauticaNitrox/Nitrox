@@ -11,6 +11,12 @@ public sealed partial class IngameMenu_OnSelect_Patch : NitroxPatch, IDynamicPat
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((IngameMenu t) => t.OnSelect(default(bool)));
     private static readonly MethodInfo UPDATE_BUTTONS_METHOD = Reflect.Method((IngameMenu t) => t.UpdateButtons());
 
+    // The pause menu doesn't pause the game in multiplayer, so the player must not be able to move behind it
+    public static void Prefix(ref bool lockMovement)
+    {
+        lockMovement = true;
+    }
+
     public static void Postfix()
     {
         IngameMenu.main.saveButton.gameObject.SetActive(false);
