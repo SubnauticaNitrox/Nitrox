@@ -142,7 +142,10 @@ namespace NitroxClient.GameLogic
             entityMetadataManager.ClearNewerMetadata();
             deletedEntitiesIds.Clear();
             simulationOwnership.ClearNewerSimulations();
-            EntityPositionBroadcaster.Instance.ClearNotSpawnedEntities();
+            if (EntityPositionBroadcaster.Instance)
+            {
+                EntityPositionBroadcaster.Instance.ClearNotSpawnedEntities();
+            }
 
             foreach (AbsoluteEntityCell absoluteEntityCell in CellsToSpawn)
             {

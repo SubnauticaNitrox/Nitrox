@@ -12,6 +12,7 @@ using Nitrox.Server.Subnautica.Models.Communication;
 using Nitrox.Server.Subnautica.Models.GameLogic.Bases;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
+using Nitrox.Server.Subnautica.Models.Resources.Parsers;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
@@ -27,6 +28,7 @@ internal sealed class JoiningManager(
     EntitySimulation entitySimulation,
     EscapePodManager escapePodManager,
     EntityRegistry entityRegistry,
+    LootSpawnerResource lootSpawnerResource,
     SessionSettings sessionSettings,
     IOptions<SubnauticaServerOptions> options,
     ILogger<JoiningManager> logger)
@@ -44,6 +46,7 @@ internal sealed class JoiningManager(
     private readonly ILogger<JoiningManager> logger = logger;
     private readonly EscapePodManager escapePodManager = escapePodManager;
     private readonly EntityRegistry entityRegistry = entityRegistry;
+    private readonly LootSpawnerResource lootSpawnerResource = lootSpawnerResource;
     private readonly SessionSettings sessionSettings = sessionSettings;
 
     private readonly ThreadSafeQueue<SessionId> joinQueue = new();
@@ -159,8 +162,16 @@ internal sealed class JoiningManager(
 
         if (newlyCreatedEscapePod is { } validEscapePod)
         {
+            worldEntityManager.TrackEntityInTheWorld(validEscapePod);
             SpawnEntities spawnNewEscapePod = new(validEscapePod);
-            await packetSender.SendPacketToOthersAsync(spawnNewEscapePod, sessionId);
+            foreach (Player otherPlayer in playerManager.GetConnectedPlayersExcept(sessionId))
+            {
+                // Players still queued haven't received InitialPlayerSync yet, so they'll get the pod (with their PlayerEntity) there
+                if (otherPlayer.Entity != null)
+                {
+                    await packetSender.SendPacketAsync(spawnNewEscapePod, otherPlayer.SessionId);
+                }
+            }
         }
 
         // TODO: Remove this code when security of player login is improved by https://github.com/SubnauticaNitrox/Nitrox/issues/1996
@@ -176,7 +187,7 @@ internal sealed class JoiningManager(
 
         List<SimulatedEntity> simulations = entitySimulation.AssignGlobalRootEntitiesAndGetData(player);
 
-        player.Entity = wasBrandNewPlayer ? SetupNewPlayerEntity(player) : RespawnExistingEntity(player);
+        player.Entity = wasBrandNewPlayer ? await SetupNewPlayerEntityAsync(player) : await RespawnExistingEntityAsync(player);
 
         List<GlobalRootEntity> globalRootEntities = worldEntityManager.GetGlobalRootEntities(true);
         bool isFirstPlayer = playerManager.GetConnectedPlayers().Count == 1;
@@ -218,24 +229,29 @@ internal sealed class JoiningManager(
             return playerManager.GetConnectedPlayers().Where(p => p != player).Select(p => p.PlayerContext);
         }
 
-        PlayerEntity SetupNewPlayerEntity(Player player)
+        async Task<PlayerEntity> SetupNewPlayerEntityAsync(Player player)
         {
             NitroxTransform transform = new(player.Position, player.Rotation, NitroxVector3.One);
+            List<Entity> startingItems = [];
+            foreach (NitroxTechType techType in await lootSpawnerResource.GetEscapePodTechTypesAsync())
+            {
+                startingItems.Add(new InventoryItemEntity(new(), null, techType, null, player.GameObjectId, []));
+            }
 
-            PlayerEntity playerEntity = new(transform, 0, null, false, player.GameObjectId, NitroxTechType.None, null, player.SubRootId.OrNull(), []);
+            PlayerEntity playerEntity = new(transform, 0, null, false, player.GameObjectId, NitroxTechType.None, null, player.SubRootId.OrNull(), startingItems);
             entityRegistry.AddOrUpdate(playerEntity);
             worldEntityManager.TrackEntityInTheWorld(playerEntity);
             return playerEntity;
         }
 
-        PlayerEntity RespawnExistingEntity(Player player)
+        async Task<PlayerEntity> RespawnExistingEntityAsync(Player player)
         {
             if (entityRegistry.TryGetEntityById(player.PlayerContext.PlayerNitroxId, out PlayerEntity playerWorldEntity))
             {
                 return playerWorldEntity;
             }
             logger.ZLogError($"Unable to find player entity for {player.Name}. Re-creating one");
-            return SetupNewPlayerEntity(player);
+            return await SetupNewPlayerEntityAsync(player);
         }
     }
 
