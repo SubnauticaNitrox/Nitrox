@@ -8,20 +8,15 @@ using UnityEngine;
 
 namespace NitroxClient.GameLogic;
 
-public class SimulationOwnership
+public class SimulationOwnership(IMultiplayerSession multiplayerSession, IPacketSender packetSender)
 {
-    private readonly IMultiplayerSession multiplayerSession;
-    private readonly IPacketSender packetSender;
+    private readonly IMultiplayerSession multiplayerSession = multiplayerSession;
+    private readonly IPacketSender packetSender = packetSender;
     private readonly Dictionary<NitroxId, SimulationLockType> simulatedIdsByLockType = [];
     private readonly Dictionary<NitroxId, LockRequestBase> lockRequestsById = [];
 
     private readonly Dictionary<NitroxId, SimulatedEntity> newerSimulationById = [];
 
-    public SimulationOwnership(IMultiplayerSession multiplayerSession, IPacketSender packetSender)
-    {
-        this.multiplayerSession = multiplayerSession;
-        this.packetSender = packetSender;
-    }
     public bool PlayerHasMinLockType(NitroxId id, SimulationLockType lockType)
     {
         if (id != null && simulatedIdsByLockType.TryGetValue(id, out SimulationLockType playerLock))
@@ -83,32 +78,47 @@ public class SimulationOwnership
     public void TreatSimulatedEntity(SimulatedEntity simulatedEntity)
     {
         bool isLocalPlayerNewOwner = multiplayerSession.Reservation.SessionId == simulatedEntity.SessionId;
-
-        if (TreatVehicleEntity(simulatedEntity.Id, isLocalPlayerNewOwner, simulatedEntity.LockType) ||
-            newerSimulationById.ContainsKey(simulatedEntity.Id))
-        {
-            return;
-        }
+        bool postponedTreatment = newerSimulationById.ContainsKey(simulatedEntity.Id);
 
         if (isLocalPlayerNewOwner)
         {
+            if (postponedTreatment)
+            {
+                // Replace with the newest grant but still need to wait for it to exist to apply ownership
+                newerSimulationById[simulatedEntity.Id] = simulatedEntity;
+                return;
+            }
             TakeOwnership(simulatedEntity.Id, simulatedEntity.LockType, simulatedEntity.ChangesPosition);
         }
-        else if (HasAnyLockType(simulatedEntity.Id))
+        else
         {
-            // The server has forcibly removed this lock from the client.  This is generally fine for
-            // transient locks because it is only broadcasting position.  However, exclusive locks may
-            // need additional cleanup (such as a person piloting a vehicle - they need to be kicked out)
-            // We can later add a forcibly removed callback but as of right now we have no use-cases for
-            // forcibly removing an exclusive lock.  Just log it if it happens....
 
-            if (HasExclusiveLock(simulatedEntity.Id))
+            if (postponedTreatment)
             {
-                Log.Warn($"The server has forcibly revoked an exclusive lock - this may cause undefined behaviour.  GUID: {simulatedEntity.Id}");
+                // Replace with the newest grant in case the entity is still waiting to be spawned
+                newerSimulationById[simulatedEntity.Id] = simulatedEntity;
             }
 
-            StopSimulatingEntity(simulatedEntity.Id);
-            EntityPositionBroadcaster.Instance.StopWatchingEntity(simulatedEntity.Id);
+            if (TreatVehicleEntity(simulatedEntity.Id, false, simulatedEntity.LockType))
+            {
+                return;
+            }
+
+            if (HasAnyLockType(simulatedEntity.Id))
+            {
+                // The server has forcibly removed this lock from the client.  This is generally fine for
+                // transient locks because it is only broadcasting position.  However, exclusive locks may
+                // need additional cleanup (such as a person piloting a vehicle - they need to be kicked out)
+                // We can later add a forcibly removed callback but as of right now we have no use-cases for
+                // forcibly removing an exclusive lock.  Just log it if it happens....
+                if (HasExclusiveLock(simulatedEntity.Id))
+                {
+                    Log.Warn($"The server has forcibly revoked an exclusive lock on {simulatedEntity.Id}, this may cause undefined behaviour.");
+                }
+
+                StopSimulatingEntity(simulatedEntity.Id);
+                EntityPositionBroadcaster.Instance.StopWatchingEntity(simulatedEntity.Id);
+            }
         }
 
         // Avoid keeping artifacts of the entity's previous ChangesPosition state
@@ -124,6 +134,11 @@ public class SimulationOwnership
     /// </summary>
     public void TakeOwnership(NitroxId entityId, SimulationLockType lockType, bool changesPosition)
     {
+        if (TreatVehicleEntity(entityId, true, lockType))
+        {
+            return;
+        }
+
         if (changesPosition)
         {
             EntityPositionBroadcaster.Instance.WatchEntity(entityId);
@@ -158,7 +173,7 @@ public class SimulationOwnership
         {
             return false;
         }
-        
+
         MovementReplicator movementReplicator = gameObject.GetComponent<MovementReplicator>();
         if (isLocalPlayerNewOwner)
         {

@@ -37,7 +37,12 @@ public class ReefbackEntitySpawner(ReefbackChildEntitySpawner reefbackChildEntit
         TaskResult<Optional<GameObject>> childTaskResult = new();
         foreach (ReefbackChildEntity reefbackChildEntity in entity.ChildEntities.Cast<ReefbackChildEntity>())
         {
-            reefbackChildEntitySpawner.SpawnSync(reefbackChildEntity, reefbackObject, cellRoot, childTaskResult);
+            childTaskResult.Set(Optional.Empty);
+            if (!reefbackChildEntitySpawner.SpawnSync(reefbackChildEntity, reefbackObject, cellRoot, childTaskResult))
+            {
+                yield return reefbackChildEntitySpawner.SpawnAsync(reefbackChildEntity, reefbackObject, cellRoot, childTaskResult);
+                entities.RefreshTimeUntilNextYield();
+            }
 
             if (childTaskResult.Get().HasValue)
             {

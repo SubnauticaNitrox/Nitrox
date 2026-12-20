@@ -1,8 +1,9 @@
 using System.Reflection;
-using NitroxClient.GameLogic;
-using NitroxClient.MonoBehaviours;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.Helper;
+using NitroxClient.GameLogic;
+using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
@@ -52,7 +53,10 @@ public sealed partial class IncubatorEgg_HatchNow_Patch : NitroxPatch, IDynamicP
                 false,
                 babyId,
                 null);
-            Resolve<Entities>().BroadcastEntitySpawnedByClient(entity);
+
+            bool changesPosition = SimulationWhitelist.ShouldSimulateEntityMovement(entity);
+            Resolve<SimulationOwnership>().TakeOwnership(babyId, SimulationLockType.TRANSIENT, changesPosition);
+            Resolve<Entities>().BroadcastEntitySpawnedByClient(entity, false, true);
         }
         else
         {

@@ -1,7 +1,7 @@
 using System.Collections;
 using Nitrox.Model.DataStructures;
-using NitroxClient.MonoBehaviours;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic.Spawning.WorldEntities;
@@ -15,23 +15,24 @@ public class ReefbackChildEntitySpawner : IWorldEntitySpawner, IWorldEntitySyncS
             yield break;
         }
 
+        if (!VerifyCanSpawnOrError(reefbackChildEntity, out ReefbackLife parentReefbackLife))
+        {
+            yield break;
+        }
+
         if (!DefaultWorldEntitySpawner.TryGetCachedPrefab(out GameObject prefab, classId: entity.ClassId))
         {
             TaskResult<GameObject> prefabResult = new();
             yield return DefaultWorldEntitySpawner.RequestPrefab(entity.ClassId, prefabResult);
             if (!prefabResult.Get())
             {
-                Log.Error($"Couldn't find a prefab for {nameof(OxygenPipeEntity)} of ClassId {entity.ClassId}");
+                Log.Error($"Couldn't find a prefab for {nameof(ReefbackChildEntity)} of ClassId {entity.ClassId}");
                 yield break;
             }
             prefab = prefabResult.Get();
         }
 
         GameObject gameObject = GameObjectExtensions.InstantiateWithId(prefab, entity.Id);
-        if (!VerifyCanSpawnOrError(reefbackChildEntity, out ReefbackLife parentReefbackLife))
-        {
-            yield break;
-        }
 
         SetupObject(reefbackChildEntity, gameObject, parentReefbackLife);
 
@@ -45,14 +46,14 @@ public class ReefbackChildEntitySpawner : IWorldEntitySpawner, IWorldEntitySyncS
             return true;
         }
 
-        if (!DefaultWorldEntitySpawner.TryGetCachedPrefab(out GameObject prefab, classId: entity.ClassId))
-        {
-            return false;
-        }
-
         if (!VerifyCanSpawnOrError(reefbackChildEntity, out ReefbackLife parentReefbackLife))
         {
             return true;
+        }
+
+        if (!DefaultWorldEntitySpawner.TryGetCachedPrefab(out GameObject prefab, classId: entity.ClassId))
+        {
+            return false;
         }
 
         GameObject gameObject = GameObjectExtensions.InstantiateWithId(prefab, entity.Id);
@@ -81,7 +82,7 @@ public class ReefbackChildEntitySpawner : IWorldEntitySpawner, IWorldEntitySyncS
         transform.localPosition = entity.Transform.LocalPosition.ToUnity();
         transform.localRotation = entity.Transform.LocalRotation.ToUnity();
         // We don't set the localScale because it is already correct from the prefab but the server doesn't know about it (which doesn't matter)
-        
+
         // Positioning from ReefbackLife.SpawnPlants and ReefbackLife.SpawnCreatures
         switch (entity.Type)
         {

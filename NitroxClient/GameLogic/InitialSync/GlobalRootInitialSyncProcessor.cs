@@ -60,7 +60,8 @@ public sealed class GlobalRootInitialSyncProcessor : InitialSyncProcessor
     public IEnumerator SpawnEntities(InitialPlayerSync packet)
     {
         Log.Info($"Received initial sync packet with {packet.GlobalRootEntities.Count} global root entities");
-        yield return entities.SpawnBatchAsync(packet.GlobalRootEntities);
+        entities.EnqueueEntitiesToSpawn(packet.GlobalRootEntities, [], false);
+        yield return new WaitUntil(() => !entities.SpawningEntities);
     }
 
     public void RestoreDrivers(InitialPlayerSync packet)

@@ -5,6 +5,7 @@ using HarmonyLib;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
+using Nitrox.Model.Subnautica.Helper;
 using NitroxClient.GameLogic;
 using NitroxClient.GameLogic.Spawning.Metadata.Extractor;
 using NitroxClient.MonoBehaviours;
@@ -54,7 +55,10 @@ public sealed partial class CrashHome_Spawn_Patch : NitroxPatch, IDynamicPatch
 
         // Create the entity
         WorldEntity crashFishEntity = new(crashFishObject.transform.ToWorldDto(), (int)largeWorldEntity.cellLevel, uniqueIdentifier.classId, false, crashFishId, TechType.Crash.ToDto(), null, null, []);
-        Resolve<Entities>().BroadcastEntitySpawnedByClient(crashFishEntity);
+
+        bool changesPosition = SimulationWhitelist.ShouldSimulateEntityMovement(crashFishEntity);
+        Resolve<SimulationOwnership>().TakeOwnership(crashFishId, SimulationLockType.TRANSIENT, changesPosition);
+        Resolve<Entities>().BroadcastEntitySpawnedByClient(crashFishEntity, false, true);
 
         // Forcefully unparents it from the CrashHome and puts it under its parent cell
         if (LargeWorldStreamer.main)

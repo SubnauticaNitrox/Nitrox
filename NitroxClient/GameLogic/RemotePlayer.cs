@@ -99,7 +99,7 @@ public class RemotePlayer : INitroxPlayer
 
         ItemAttachPoint = PlayerModel.transform.Find(PlayerEquipmentConstants.ITEM_ATTACH_POINT_GAME_OBJECT_NAME);
 
-        CoroutineUtils.StartCoroutineSmart(playerModelManager.AttachPing(this));
+        playerModelManager.AttachPing(this);
         playerModelManager.BeginApplyPlayerColor(this);
         equipmentVisibilityHandlers = playerModelManager.RegisterEquipmentVisibilityHandler(PlayerModel);
         SetupBody();

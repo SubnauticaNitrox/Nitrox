@@ -241,7 +241,7 @@ internal sealed class JoiningManager(
 
     private void BroadcastPlayerJoined(Player player)
     {
-        PlayerJoinedMultiplayerSession playerJoinedPacket = new(player.PlayerContext, player.SubRootId, player.Entity);
+        PlayerJoinedMultiplayerSession playerJoinedPacket = new(player.PlayerContext, player.Entity);
         packetSender.SendPacketToOthersAsync(playerJoinedPacket, player.SessionId);
     }
 

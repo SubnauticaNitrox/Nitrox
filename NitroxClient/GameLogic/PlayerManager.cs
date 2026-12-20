@@ -1,33 +1,27 @@
 using System.Collections.Generic;
 using System.Linq;
 using Nitrox.Model.Core;
-using NitroxClient.GameLogic.HUD;
-using NitroxClient.GameLogic.PlayerLogic.PlayerModel;
-using NitroxClient.MonoBehaviours.Discord;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.GameLogic.FMOD;
 using Nitrox.Model.Helper;
 using Nitrox.Model.Subnautica.MultiplayerSession;
+using NitroxClient.GameLogic.HUD;
+using NitroxClient.GameLogic.PlayerLogic.PlayerModel;
+using NitroxClient.MonoBehaviours.Discord;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic;
 
-public class PlayerManager
+public class PlayerManager(PlayerModelManager playerModelManager, PlayerVitalsManager playerVitalsManager, FMODWhitelist fmodWhitelist)
 {
-    private readonly PlayerModelManager playerModelManager;
-    private readonly PlayerVitalsManager playerVitalsManager;
-    private readonly FMODWhitelist fmodWhitelist;
-    private readonly Dictionary<SessionId, RemotePlayer> sessionsById = new();
+    private readonly PlayerModelManager playerModelManager = playerModelManager;
+    private readonly PlayerVitalsManager playerVitalsManager = playerVitalsManager;
+    private readonly FMODWhitelist fmodWhitelist = fmodWhitelist;
+    private readonly Dictionary<SessionId, RemotePlayer> sessionsById = [];
+    public readonly Dictionary<SessionId, PendingJoin> PendingJoins = [];
 
     public OnCreateDelegate OnCreate;
     public OnRemoveDelegate OnRemove;
-
-    public PlayerManager(PlayerModelManager playerModelManager, PlayerVitalsManager playerVitalsManager, FMODWhitelist fmodWhitelist)
-    {
-        this.playerModelManager = playerModelManager;
-        this.playerVitalsManager = playerVitalsManager;
-        this.fmodWhitelist = fmodWhitelist;
-    }
 
     public Optional<RemotePlayer> Find(SessionId sessionId)
     {
@@ -85,13 +79,29 @@ public class PlayerManager
 
     public void RemovePlayer(SessionId sessionId)
     {
-        if (sessionsById.TryGetValue(sessionId, out RemotePlayer player))
+        playerVitalsManager.RemoveForPlayer(sessionId);
+        if (TryFind(sessionId, out RemotePlayer remotePlayer))
         {
-            player.Destroy();
+            remotePlayer.PlayerDisconnectEvent.Trigger(remotePlayer);
+            remotePlayer.Destroy();
             sessionsById.Remove(sessionId);
-            OnRemove(sessionId, player);
+            OnRemove(sessionId, remotePlayer);
+
             DiscordClient.UpdatePartySize(GetTotalPlayerCount());
+            Log.Info($"{remotePlayer.PlayerName} disconnected");
+            Log.InGame(Language.main.Get("Nitrox_PlayerDisconnected").Replace("{PLAYER}", remotePlayer.PlayerName));
         }
+    }
+
+    public void SchedulePlayerRemoval(SessionId sessionId)
+    {
+        if (PendingJoins.TryGetValue(sessionId, out PendingJoin pendingJoin))
+        {
+            pendingJoin.RemovalScheduled = true;
+            return;
+        }
+
+        RemovePlayer(sessionId);
     }
 
     /// <returns>Remote players + You => X + 1</returns>
@@ -99,4 +109,8 @@ public class PlayerManager
 
     public delegate void OnCreateDelegate(SessionId sessionId, RemotePlayer remotePlayer);
     public delegate void OnRemoveDelegate(SessionId sessionId, RemotePlayer remotePlayer);
+    public class PendingJoin
+    {
+        public bool RemovalScheduled;
+    }
 }

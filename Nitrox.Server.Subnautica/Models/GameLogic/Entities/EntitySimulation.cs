@@ -115,7 +115,9 @@ internal sealed class EntitySimulation : ISessionCleaner
     /// </summary>
     public void RevokeAndReassignCellEntities(Player player, AbsoluteEntityCell removedCell, List<SimulatedEntity> ownershipChanges)
     {
-        AssignEntitiesToOtherPlayers(player.SessionId, RevokeSimulatedCellEntities(player, removedCell), ownershipChanges, true);
+        // Revoke entities before providing them to AssignEntitiesToOtherPlayers, so that they're actually free when ownership is checked again in there
+        List<WorldEntity> revokedEntities = [.. RevokeSimulatedCellEntities(player, removedCell)];
+        AssignEntitiesToOtherPlayers(player.SessionId, revokedEntities, ownershipChanges, true);
     }
 
     public async Task BroadcastSimulationChanges(List<SimulatedEntity> ownershipChanges)
@@ -231,6 +233,12 @@ internal sealed class EntitySimulation : ISessionCleaner
         List<Player> otherPlayers = playerManager.GetConnectedPlayersExcept(oldSessionId);
         foreach (Entity entity in entities)
         {
+            // Skip already-reassigned children
+            if (propagate && simulationOwnershipData.GetPlayerForLock(entity.Id) != null)
+            {
+                continue;
+            }
+
             if (TryAssignEntityToPlayers(otherPlayers, entity, propagate, out List<SimulatedEntity> simulatedEntities))
             {
                 ownershipChanges.AddRange(simulatedEntities);

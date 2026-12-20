@@ -119,9 +119,9 @@ namespace NitroxClient.GameLogic
             throttledPacketSender.SendThrottled(new EntityMetadataUpdate(id, metadata), packet => packet.Id, throttleTime);
         }
 
-        public void BroadcastEntitySpawnedByClient(Entity entity, bool requireRespawn = false)
+        public void BroadcastEntitySpawnedByClient(Entity entity, bool requireRespawn = false, bool requireSimulation = true)
         {
-            packetSender.Send(new EntitySpawnedByClient(entity, requireRespawn));
+            packetSender.Send(new EntitySpawnedByClient(entity, requireRespawn, requireSimulation));
         }
 
         private IEnumerator SpawnNewEntities(bool coldStart = false)
@@ -143,7 +143,7 @@ namespace NitroxClient.GameLogic
             deletedEntitiesIds.Clear();
             simulationOwnership.ClearNewerSimulations();
             EntityPositionBroadcaster.Instance.ClearNotSpawnedEntities();
-            
+
             foreach (AbsoluteEntityCell absoluteEntityCell in CellsToSpawn)
             {
                 terrain.AddFullySpawnedCell(absoluteEntityCell);

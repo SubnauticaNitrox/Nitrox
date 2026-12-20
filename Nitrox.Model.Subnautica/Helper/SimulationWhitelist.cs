@@ -88,6 +88,8 @@ public static class SimulationWhitelist
         TechType.CrashHome.ToDto(),
     ];
 
+    // For now there's an hypothesis that these Entities must be top-level (ParentId == null)
+    // If this needs broadening in the future, make sure to adapt the propagation without doing full tree traversals
     private static readonly HashSet<Type> propagateSimulationEntityTypes = [
         // Reefbacks host creatures as children. These creatures have their LargeWorldEntity disabled, which means they only dispawn when the parent Reefback dispawns.
         // Thus they're are so connected to it that we can assume taking ownership on a Reefback is equivalent to taking it on its children.

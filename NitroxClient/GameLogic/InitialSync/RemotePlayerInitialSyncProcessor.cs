@@ -1,38 +1,35 @@
-using System.Collections;
-using NitroxClient.GameLogic.InitialSync.Abstract;
+using System.Collections.Generic;
 using Nitrox.Model.Subnautica.MultiplayerSession;
 using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.GameLogic.InitialSync.Abstract;
+using NitroxClient.GameLogic.PlayerLogic.PlayerModel;
 
 namespace NitroxClient.GameLogic.InitialSync;
 
 /// <summary>
-///     Makes sure the remote player object is loaded.
+///     Prepares remote player's signal prefab.
+///     Registers remote players from <see cref="InitialPlayerSync.OtherPlayers"/> in <see cref="PlayerManager"/>.
 /// </summary>
 /// <remarks>
-///     This allows for the remote player to:<br/>
-///      - use equipment
+///     This must run before global root entity spawning so remote player entities can be spawned and linked to their <see cref="RemotePlayer"/> instances.
 /// </remarks>
 public sealed class RemotePlayerInitialSyncProcessor : InitialSyncProcessor
 {
     private readonly PlayerManager remotePlayerManager;
 
-    public RemotePlayerInitialSyncProcessor(PlayerManager remotePlayerManager)
+    public RemotePlayerInitialSyncProcessor(PlayerManager remotePlayerManager, PlayerModelManager playerModelManager)
     {
         this.remotePlayerManager = remotePlayerManager;
+
+        AddStep(playerModelManager.PrepareSignalPrefab);
+        AddStep(sync => CreateRemotePlayerContexts(sync.OtherPlayers));
     }
 
-    public override IEnumerator Process(InitialPlayerSync packet, WaitScreen.ManualWaitItem waitScreenItem)
+    public void CreateRemotePlayerContexts(List<PlayerContext> otherPlayers)
     {
-        int remotePlayersSynced = 0;
-
-        foreach (PlayerContext otherPlayer in packet.OtherPlayers)
+        foreach (PlayerContext otherPlayer in otherPlayers)
         {
-            waitScreenItem.SetProgress(remotePlayersSynced, packet.OtherPlayers.Count);
-
             remotePlayerManager.Create(otherPlayer);
-
-            remotePlayersSynced++;
-            yield return null;
         }
     }
 }

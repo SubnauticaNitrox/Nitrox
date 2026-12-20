@@ -33,7 +33,7 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
             {
                 simulatedEntities = [.. entitySimulation.AssignEntityToPlayer(worldEntity, context.Sender, true)];
                 SimulationOwnershipChange ownershipChangePacket = new(simulatedEntities);
-                await context.SendToOthersAsync(ownershipChangePacket);
+                await context.SendToAllAsync(ownershipChangePacket);
             }
         }
 

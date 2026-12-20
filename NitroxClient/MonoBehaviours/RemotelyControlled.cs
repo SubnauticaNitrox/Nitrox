@@ -86,7 +86,7 @@ public class RemotelyControlled : MonoBehaviour
     public void UpdateOrientation(Vector3 position, Quaternion rotation)
     {
         // ensures the object has fully spawned
-        if (!gameObject.activeSelf)
+        if (!gameObject.activeInHierarchy)
         {
             return;
         }
@@ -116,7 +116,7 @@ public class RemotelyControlled : MonoBehaviour
     public void UpdateKnownSplineUser(Vector3 remotePosition, Quaternion remoteRotation, Vector3 destinationPosition, Vector3 destinationDirection, float velocity)
     {
         // ensures the object has fully spawned
-        if (!gameObject.activeSelf)
+        if (!gameObject.activeInHierarchy)
         {
             return;
         }
