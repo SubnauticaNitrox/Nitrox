@@ -62,12 +62,29 @@ internal sealed class PlayerPingManager : MonoBehaviour
 
     private void RequestPingInternal()
     {
-        queuedRaycastHit = RaycastHelper.GetClosestHitFromAim(MAX_PING_DISTANCE);
+        queuedRaycastHit = RaycastHelper.GetClosestHitFromAim(MAX_PING_DISTANCE, GetOwnTransform());
         if (queuedRaycastHit == null)
         {
             // Invalid ping raycast so we play an error sound.
             FMODEmitterController.PlayEventOneShot(PING_FAIL_SOUND, 3, Player.main.transform.position);
         }
+    }
+
+    /// <summary>
+    ///     The player, or the vehicle or Cyclops they pilot (which holds the player), whose own colliders would catch the aim.
+    /// </summary>
+    private static Transform GetOwnTransform()
+    {
+        Vehicle vehicle = Player.main.GetVehicle();
+        if (vehicle)
+        {
+            return vehicle.transform;
+        }
+        if (Player.main.isPiloting && Player.main.currentSub)
+        {
+            return Player.main.currentSub.transform;
+        }
+        return Player.main.transform;
     }
 
     private bool CanCreatePing()

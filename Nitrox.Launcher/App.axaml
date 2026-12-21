@@ -13,7 +13,7 @@
     </Application.Resources>
     
     <Application.Styles>
-        <FluentTheme />
+        <Fluent2Theme />
         <StyleInclude Source="/Models/Styles/Nitrox.axaml" />
     </Application.Styles>
     

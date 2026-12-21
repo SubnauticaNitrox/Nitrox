@@ -63,7 +63,7 @@
                                 Height="20"
                                 Name="OuterEllipse"
                                 Stroke="{TemplateBinding Foreground}"
-                                StrokeThickness="{DynamicResource RadioButtonBorderThemeThickness}"
+                                StrokeThickness="1"
                                 UseLayoutRounding="False"
                                 Width="20" />
                             <Ellipse
@@ -72,7 +72,7 @@
                                 Name="CheckOuterEllipse"
                                 Opacity="0"
                                 Stroke="{DynamicResource RadioButtonOuterEllipseCheckedStroke}"
-                                StrokeThickness="{DynamicResource RadioButtonBorderThemeThickness}"
+                                StrokeThickness="1"
                                 UseLayoutRounding="False"
                                 Width="20" />
                             <Ellipse

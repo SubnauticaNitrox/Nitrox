@@ -13,7 +13,7 @@ internal sealed class StorageService
 {
     // TODO: Remove this hack when Avalonia allows IStorageProvider to be accessed without demanding a Window instance.
     [field: MaybeNull, AllowNull]
-    private IStorageProvider StorageProvider => field ??= ((IClassicDesktopStyleApplicationLifetime)Application.Current?.ApplicationLifetime)?.Windows.FirstOrDefault()?.StorageProvider ?? throw new Exception($"{nameof(IStorageProvider)} not available!");
+    private IStorageProvider StorageProvider => field ??= (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows.FirstOrDefault()?.StorageProvider ?? throw new Exception($"{nameof(IStorageProvider)} not available!");
 
     public async Task<string> OpenFolderPickerAsync(string title, string? startingFolder = null)
     {

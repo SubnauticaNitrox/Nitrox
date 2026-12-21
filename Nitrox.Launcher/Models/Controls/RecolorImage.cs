@@ -19,20 +19,9 @@ namespace Nitrox.Launcher.Models.Controls;
 /// <summary>
 ///     Displays a <see cref="Bitmap" /> as a recolored image given a <see cref="Color" />.
 /// </summary>
-public sealed class RecolorImage : Control
+public sealed partial class RecolorImage : Control
 {
-    /// <summary>
-    ///     Defines the <see cref="Source" /> property.
-    /// </summary>
-    public static readonly StyledProperty<Bitmap> SourceProperty =
-        AvaloniaProperty.Register<RecolorImage, Bitmap>(nameof(Source));
-
-    public static readonly StyledProperty<Stretch> StretchProperty =
-        Image.StretchProperty.AddOwner<RecolorImage>();
-
-    public static readonly StyledProperty<StretchDirection> StretchDirectionProperty =
-        Image.StretchDirectionProperty.AddOwner<RecolorImage>();
-
+    // Kept manual: Colors.White is not a compile-time constant, so the property generator's DefaultValue can't express it.
     public static readonly StyledProperty<Color> ColorProperty =
         AvaloniaProperty.Register<RecolorImage, Color>(nameof(Color), Colors.White);
 
@@ -42,6 +31,9 @@ public sealed class RecolorImage : Control
     private readonly IDisposable boundsSubscription;
     private readonly IDisposable sourceSubscription;
 
+    /// <summary>
+    ///     Gets or sets the color used to recolor the image. Defaults to <see cref="Colors.White" />.
+    /// </summary>
     public Color Color
     {
         get => GetValue(ColorProperty);
@@ -52,29 +44,20 @@ public sealed class RecolorImage : Control
     ///     Gets or sets the image that will be displayed.
     /// </summary>
     [Content]
-    public Bitmap? Source
-    {
-        get => GetValue(SourceProperty);
-        set => SetValue(SourceProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial Bitmap? Source { get; set; }
 
     /// <summary>
     ///     Gets or sets a value controlling how the image will be stretched.
     /// </summary>
-    public Stretch Stretch
-    {
-        get => GetValue(StretchProperty);
-        set => SetValue(StretchProperty, value);
-    }
+    [GeneratedStyledProperty(AddOwnerFrom = typeof(Image))]
+    public partial Stretch Stretch { get; set; }
 
     /// <summary>
     ///     Gets or sets a value controlling in what direction the image will be stretched.
     /// </summary>
-    public StretchDirection StretchDirection
-    {
-        get => GetValue(StretchDirectionProperty);
-        set => SetValue(StretchDirectionProperty, value);
-    }
+    [GeneratedStyledProperty(AddOwnerFrom = typeof(Image))]
+    public partial StretchDirection StretchDirection { get; set; }
 
     /// <inheritdoc />
     protected override bool BypassFlowDirectionPolicies => true;

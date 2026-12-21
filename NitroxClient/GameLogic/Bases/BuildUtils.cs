@@ -134,6 +134,23 @@ public static class BuildUtils
                     moduleObject = objectOptional.Value;
                     return moduleObject;
 
+                case TechType.BaseBulkhead:
+                    // Bulkhead doors are also tweaked to work as interior pieces. Neither a new bulkhead ghost nor a deconstructed one
+                    // tracks its face, but it's the masked face of its ghost base
+                    if (BaseAddFaceGhost.FindFirstMaskedFace(baseGhost.ghostBase, out Base.Face bulkheadFace))
+                    {
+                        bulkheadFace.cell += baseGhost.targetOffset;
+                        if (Base.IsBulkhead(baseGhost.targetBase.GetFace(bulkheadFace)))
+                        {
+                            Optional<GameObject> doorObject = baseGhost.targetBase.gameObject.EnsureComponent<BulkheadDoorManager>().RegisterDoor(bulkheadFace, id);
+                            moduleObject = doorObject.Value;
+                            return moduleObject;
+                        }
+                    }
+                    Log.Error($"Couldn't find the face of the bulkhead built by {baseGhost}");
+                    moduleObject = null;
+                    return false;
+
                 case TechType.BaseMapRoom:
                     // In the case the ghost is under a BaseDeconstructable, this is a good way to identify a MapRoom
                     face = new Base.Face(GetMapRoomFunctionalityCell(baseGhost), 0);
@@ -295,6 +312,11 @@ public static class BuildUtils
         if (targetBase.TryGetComponent(out MoonpoolManager nitroxMoonpool))
         {
             nitroxMoonpool.GetSavedMoonpools().ForEach(AddChild);
+        }
+
+        if (targetBase.TryGetComponent(out BulkheadDoorManager bulkheadDoorManager))
+        {
+            bulkheadDoorManager.GetSavedDoors().ForEach(AddChild);
         }
 
         return childEntities;
