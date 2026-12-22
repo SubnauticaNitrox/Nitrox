@@ -26,11 +26,16 @@ public class RadiationLeakEntity : GlobalRootEntity
         ObjectIndex = objectIndex;
         Metadata = metadata;
         Transform = new();
+        // Set to true to prevent movement simulation
+        SpawnedByServer = true;
     }
 
-    /// <remarks>Used for deserialization</remarks>
+    /// <remarks>
+    /// Used for deserialization.
+    /// <see cref="WorldEntity.SpawnedByServer"/> is set to true to prevent movement simulation
+    /// </remarks>
     public RadiationLeakEntity(int objectIndex, NitroxTransform transform, int level, string classId, bool spawnedByServer, NitroxId id, NitroxTechType techType, EntityMetadata metadata, NitroxId parentId, List<Entity> childEntities) :
-        base(transform, level, classId, spawnedByServer, id, techType, metadata, parentId, childEntities)
+        base(transform, level, classId, true, id, techType, metadata, parentId, childEntities)
     {
         ObjectIndex = objectIndex;
     }

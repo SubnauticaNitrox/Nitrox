@@ -8,7 +8,7 @@ public class SealedDoorMetadataProcessor : EntityMetadataProcessor<SealedDoorMet
 {
     public override void ProcessMetadata(GameObject gameObject, SealedDoorMetadata metadata)
     {
-        Log.Info($"Received door metadata change for {gameObject.name} with data of {metadata}");
+        Log.Debug($"Received door metadata change for {gameObject.name} with data of {metadata}");
 
         Sealed door = gameObject.GetComponent<Sealed>();
         door._sealed = metadata.Sealed;

@@ -2,10 +2,10 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
-using NitroxClient.GameLogic;
-using NitroxClient.MonoBehaviours;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
+using NitroxClient.GameLogic;
+using NitroxClient.MonoBehaviours;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
@@ -51,7 +51,7 @@ public sealed partial class BaseHullStrength_CrushDamageUpdate_Patch : NitroxPat
         if (!Resolve<LiveMixinManager>().IsRemoteHealthChanging)
         {
             BaseLeakEntity baseLeakEntity = new(liveMixin.health, relativeCell.ToDto(), leakId, baseId);
-            Resolve<Entities>().BroadcastEntitySpawnedByClient(baseLeakEntity, true);
+            Resolve<Entities>().BroadcastEntitySpawnedByClient(baseLeakEntity, true, false);
         }
     }
 }

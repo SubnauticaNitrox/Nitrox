@@ -2,11 +2,11 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
-using NitroxClient.GameLogic;
-using NitroxClient.MonoBehaviours;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using NitroxClient.GameLogic;
+using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
@@ -51,10 +51,11 @@ public sealed partial class CreatureDeath_SpawnRespawner_Patch : NitroxPatch, ID
             respawn.transform.parent.TryGetNitroxId(out parentId);
         }
 
-        CreatureRespawnEntity creatureSpawner = new(respawn.transform.ToWorldDto(), cellLevel, classId, false, respawnId, NitroxTechType.None, null, parentId, [],
+        // Set spawnedByServer to true so that this is not detected as a movable simulated entity
+        CreatureRespawnEntity creatureSpawner = new(respawn.transform.ToWorldDto(), cellLevel, classId, true, respawnId, NitroxTechType.None, null, parentId, [],
                                                     respawn.spawnTime, respawn.techType.ToDto(), respawn.addComponents);
 
-        Resolve<Entities>().BroadcastEntitySpawnedByClient(creatureSpawner, true);
+        Resolve<Entities>().BroadcastEntitySpawnedByClient(creatureSpawner, true, true);
 
         // We don't need this object as the respawner only works when we load its cell
         // and it won't activate right now so we'll just delete the entity locally

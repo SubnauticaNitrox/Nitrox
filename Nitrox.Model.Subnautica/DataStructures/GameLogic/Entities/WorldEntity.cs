@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.Serialization;
 using BinaryPack.Attributes;
 using Nitrox.Model.DataStructures;
@@ -50,7 +51,7 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities
         /// </summary>
         [DataMember(Order = 4)]
         public bool SpawnedByServer;
-        
+
         [IgnoreConstructor]
         protected WorldEntity()
         {
@@ -85,10 +86,15 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities
             Metadata = metadata;
             ParentId = parentId;
             Transform = transform;
-            ChildEntities = childEntities;
+            ChildEntities = childEntities ?? [];
             Level = level;
             ClassId = classId;
             SpawnedByServer = spawnedByServer;
+
+            foreach (WorldEntity childWorldEntity in ChildEntities.OfType<WorldEntity>())
+            {
+                childWorldEntity.Transform?.SetParent(Transform, false);
+            }
         }
 
         public override string ToString()

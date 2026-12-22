@@ -27,11 +27,13 @@ public class MapRoomEntity : GlobalRootEntity
         Cell = cell;
 
         Transform = new();
+        // Set to true to prevent movement simulation
+        SpawnedByServer = true;
     }
 
     /// <remarks>
     /// Used for deserialization.
-    /// <see cref="WorldEntity.SpawnedByServer"/> is set to true because this entity is meant to receive simulation locks
+    /// <see cref="WorldEntity.SpawnedByServer"/> is set to true to prevent movement simulation
     /// </remarks>
     public MapRoomEntity(NitroxInt3 cell, NitroxTransform transform, int level, string classId, bool spawnedByServer, NitroxId id, NitroxTechType techType, EntityMetadata metadata, NitroxId parentId, List<Entity> childEntities) :
         base(transform, level, classId, true, id, techType, metadata, parentId, childEntities)
