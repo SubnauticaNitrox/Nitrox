@@ -1,12 +1,19 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFrameworks>net472;net10.0</TargetFrameworks>
+        <TargetFrameworks>net472;net11.0</TargetFrameworks>
         <IsTrimmable>false</IsTrimmable>
     </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="HarmonyX" />
+        <PackageReference Include="System.Text.Json" />
+        <PackageReference Include="System.ValueTuple" GeneratePathProperty="true" />
+        <!-- Copy System.Text.Json's System.ValueTuple dependency beside the game-loaded assemblies for Subnautica's Mono runtime. -->
+        <Content Include="$(PkgSystem_ValueTuple)\lib\net47\System.ValueTuple.dll"
+                 Link="System.ValueTuple.dll"
+                 CopyToOutputDirectory="PreserveNewest"
+                 Condition="'$(TargetFramework)' == 'net472'" />
     </ItemGroup>
 
     <ItemGroup>

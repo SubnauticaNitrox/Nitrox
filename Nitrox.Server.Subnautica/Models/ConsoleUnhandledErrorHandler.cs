@@ -7,6 +7,11 @@ namespace Nitrox.Server.Subnautica.Models;
 
 static class ConsoleUnhandledErrorHandler
 {
+    /// <summary>
+    ///     False when the launcher runs the server without a console window, where nobody can answer the key prompt.
+    /// </summary>
+    public static bool WaitForKey { get; set; } = true;
+
     public static void Attach()
     {
         AppDomain.CurrentDomain.UnhandledException += CurrentDomainOnUnhandledException;
@@ -19,7 +24,7 @@ static class ConsoleUnhandledErrorHandler
             Console.WriteLine(ex);
             LogAssemblyPathFromException(ex);
         }
-        if (!Environment.UserInteractive || Console.IsInputRedirected || Console.In == StreamReader.Null)
+        if (!WaitForKey || !Environment.UserInteractive || Console.IsInputRedirected || Console.In == StreamReader.Null)
         {
             return;
         }

@@ -11,20 +11,17 @@ namespace Nitrox.Launcher.Models.Design;
 /// <summary>
 ///     Container class for our attached properties.
 /// </summary>
-public class NitroxAttached : AvaloniaObject
+public partial class NitroxAttached : AvaloniaObject
 {
-    public static readonly AttachedProperty<bool> SelectedProperty = AvaloniaProperty.RegisterAttached<NitroxAttached, Interactive, bool>("Selected");
-    public static readonly AttachedProperty<bool> AutoScrollToHomeProperty = AvaloniaProperty.RegisterAttached<NitroxAttached, ScrollViewer, bool>("AutoScrollToHome");
-    public static readonly AttachedProperty<Orientation> PrimaryScrollWheelDirectionProperty = AvaloniaProperty.RegisterAttached<NitroxAttached, ScrollViewer, Orientation>("PrimaryScrollWheelDirection", Orientation.Vertical);
-    public static readonly AttachedProperty<bool> IsNumericInputProperty = AvaloniaProperty.RegisterAttached<NitroxAttached, InputElement, bool>("IsNumericInput");
-    public static readonly AttachedProperty<bool> HasUserInteractedProperty = AvaloniaProperty.RegisterAttached<NitroxAttached, InputElement, bool>("HasUserInteracted");
-    public static readonly AttachedProperty<bool> UseCustomTitleBarProperty = AvaloniaProperty.RegisterAttached<NitroxAttached, Window, bool>("UseCustomTitleBar", true);
     internal static readonly AsyncCommandButtonTagger AsyncCommandButtonTagger;
 
     static NitroxAttached()
     {
         InputElement.LostFocusEvent.Raised.Subscribe(new AnonymousObserver<(object, RoutedEventArgs)>(HasUserInteractedOnNext));
         InputElement.TextInputEvent.Raised.Subscribe(new AnonymousObserver<(object, RoutedEventArgs)>(HasUserInteractedOnNext));
+        AutoScrollToHomeProperty.Changed.AddClassHandler<ScrollViewer, bool>(OnAutoScrollToHomeChanged);
+        PrimaryScrollWheelDirectionProperty.Changed.AddClassHandler<ScrollViewer, Orientation>(OnPrimaryScrollWheelDirectionChanged);
+        IsNumericInputProperty.Changed.AddClassHandler<InputElement, bool>(OnIsNumericInputChanged);
         AsyncCommandButtonTagger = new AsyncCommandButtonTagger("busy");
 
         void HasUserInteractedOnNext((object Sender, RoutedEventArgs EventArgs) args)
@@ -36,46 +33,44 @@ public class NitroxAttached : AvaloniaObject
         }
     }
 
-    public static bool GetSelected(AvaloniaObject element) => element.GetValue(SelectedProperty);
+    [GeneratedAttachedProperty]
+    public static partial bool GetSelected(Interactive element);
 
-    public static void SetSelected(AvaloniaObject obj, bool value) => obj.SetValue(SelectedProperty, value);
+    [GeneratedAttachedProperty]
+    public static partial bool GetAutoScrollToHome(ScrollViewer element);
 
-    public static void SetAutoScrollToHome(AvaloniaObject obj, bool value)
+    /// <summary>
+    ///     Changes scroll wheel input to move scroll viewer left and right if set to <see cref="Orientation.Horizontal" />.
+    /// </summary>
+    [GeneratedAttachedProperty(DefaultValue = Orientation.Vertical)]
+    public static partial Orientation GetPrimaryScrollWheelDirection(ScrollViewer element);
+
+    [GeneratedAttachedProperty]
+    public static partial bool GetIsNumericInput(InputElement element);
+
+    [GeneratedAttachedProperty]
+    public static partial bool GetHasUserInteracted(InputElement element);
+
+    [GeneratedAttachedProperty(DefaultValue = true)]
+    public static partial bool GetUseCustomTitleBar(Window window);
+
+    private static void OnAutoScrollToHomeChanged(ScrollViewer scrollViewer, AvaloniaPropertyChangedEventArgs<bool> e)
     {
-        obj.SetValue(AutoScrollToHomeProperty, value);
-        if (obj is not Visual visual)
+        if (e.NewValue.GetValueOrDefault())
         {
-            return;
-        }
-
-        if (value)
-        {
-            visual.AttachedToVisualTree += VisualAttached;
+            scrollViewer.AttachedToVisualTree += VisualAttached;
         }
         else
         {
-            visual.AttachedToVisualTree -= VisualAttached;
+            scrollViewer.AttachedToVisualTree -= VisualAttached;
         }
 
         static void VisualAttached(object sender, VisualTreeAttachmentEventArgs e) => (sender as ScrollViewer)?.ScrollToHome();
     }
 
-    public static bool GetAutoScrollToHome(AvaloniaObject element) => element.GetValue(AutoScrollToHomeProperty);
-
-    public static Orientation GetPrimaryScrollWheelDirection(AvaloniaObject obj) => obj.GetValue(PrimaryScrollWheelDirectionProperty);
-
-    /// <summary>
-    ///     Changes scroll wheel input to move scroll viewer left and right if set to <see cref="Orientation.Horizontal" />.
-    /// </summary>
-    public static void SetPrimaryScrollWheelDirection(AvaloniaObject obj, Orientation orientation)
+    private static void OnPrimaryScrollWheelDirectionChanged(ScrollViewer scrollViewer, AvaloniaPropertyChangedEventArgs<Orientation> e)
     {
-        obj.SetValue(PrimaryScrollWheelDirectionProperty, orientation);
-        if (obj is not ScrollViewer scrollViewer)
-        {
-            return;
-        }
-
-        switch (orientation)
+        switch (e.NewValue.GetValueOrDefault())
         {
             case Orientation.Horizontal:
                 scrollViewer.PointerWheelChanged += RotatedOrientationWheelHandler;
@@ -115,14 +110,9 @@ public class NitroxAttached : AvaloniaObject
         }
     }
 
-    public static void SetIsNumericInput(AvaloniaObject obj, bool value)
+    private static void OnIsNumericInputChanged(InputElement inputElement, AvaloniaPropertyChangedEventArgs<bool> e)
     {
-        if (obj is not InputElement inputElement)
-        {
-            return;
-        }
-
-        if (value)
+        if (e.NewValue.GetValueOrDefault())
         {
             inputElement.KeyDown += OnKeyDown;
         }
@@ -156,12 +146,4 @@ public class NitroxAttached : AvaloniaObject
             }
         }
     }
-
-    public static bool GetHasUserInteracted(InputElement input) => input.GetValue(HasUserInteractedProperty);
-
-    public static void SetHasUserInteracted(InputElement input, bool value) => input.SetValue(HasUserInteractedProperty, value);
-
-    public static bool GetUseCustomTitleBar(Window window) => window.GetValue(UseCustomTitleBarProperty);
-
-    public static void SetUseCustomTitleBar(Window window, bool value) => window.SetValue(UseCustomTitleBarProperty, value);
 }

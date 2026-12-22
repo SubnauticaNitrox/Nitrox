@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Collections;
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Helper;
@@ -7,6 +8,7 @@ using NitroxClient.Communication.Packets.Processors.Core;
 using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours;
 using UnityEngine;
+using UWE;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
@@ -15,6 +17,10 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
     private readonly PlayerManager playerManager;
     private int defaultLayer;
     private int viewModelLayer;
+    private Optional<NitroxId> previousHeldItemId = Optional.Empty;
+
+    public delegate void HeldItemChanged(Optional<NitroxId> previousId);
+    public static event HeldItemChanged? OnHeldItemChanged;
 
     public PlayerHeldItemChangedProcessor(PlayerManager playerManager)
     {
@@ -28,24 +34,47 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
 
     public Task Process(ClientProcessorContext context, PlayerHeldItemChanged packet)
     {
+        CoroutineHost.StartCoroutine(ProcessWhenReady(packet));
+        return Task.CompletedTask;
+    }
+
+    private IEnumerator ProcessWhenReady(PlayerHeldItemChanged packet)
+    {
+        for (int attempt = 0; attempt <= 10; attempt++)
+        {
+            if (NitroxEntity.TryGetObjectFrom(packet.ItemId, out GameObject item))
+            {
+                Pickupable pickupable = item.GetComponent<Pickupable>();
+                if (pickupable && pickupable.inventoryItem != null)
+                {
+                    Process(packet, item, pickupable);
+                    yield break;
+                }
+            }
+
+            if (attempt < 10)
+            {
+                // The item entity may have just been spawned by another client.
+                yield return null;
+            }
+        }
+
+        Log.Warn($"[{nameof(PlayerHeldItemChangedProcessor)}] Could not find entity with id: {packet.ItemId}.");
+    }
+
+    private void Process(PlayerHeldItemChanged packet, GameObject item, Pickupable pickupable)
+    {
         if (!playerManager.TryFind(packet.SessionId, out RemotePlayer player))
         {
             Log.Warn($"[{nameof(PlayerHeldItemChangedProcessor)}] Could not find player with session id: {packet.SessionId}.");
-            return Task.CompletedTask;
+            return;
         }
-        if (!NitroxEntity.TryGetObjectFrom(packet.ItemId, out GameObject item))
-        {
-            Log.Warn($"[{nameof(PlayerHeldItemChangedProcessor)}] Could not find entity with id: {packet.ItemId}.");
-            return Task.CompletedTask;
-        }
-
-        Pickupable pickupable = item.GetComponent<Pickupable>();
-        Validate.IsTrue(pickupable);
-
-        Validate.NotNull(pickupable.inventoryItem);
 
         ItemsContainer inventory = player.Inventory;
         PlayerTool tool = item.GetComponent<PlayerTool>();
+
+        OnHeldItemChanged?.Invoke(previousHeldItemId);
+        previousHeldItemId = Optional.Of(packet.ItemId);
 
         // Copied from QuickSlots
         switch (packet.Type)
@@ -121,7 +150,6 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
             default:
                 throw new ArgumentOutOfRangeException(nameof(packet.Type));
         }
-        return Task.CompletedTask;
     }
 
     private void SetupLayers()

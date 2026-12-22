@@ -5,46 +5,32 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Nitrox.Launcher.Models.Controls;
 
-public class RadioButtonGroup : ItemsControl
+public partial class RadioButtonGroup : ItemsControl
 {
-    public static readonly DirectProperty<RadioButtonGroup, Type> EnumProperty = AvaloniaProperty.RegisterDirect<RadioButtonGroup, Type>(nameof(Enum), o => o.Enum, (o, v) => o.Enum = v);
-    public static readonly StyledProperty<object> SelectedItemProperty = AvaloniaProperty.Register<RadioButtonGroup, object>(nameof(SelectedItem));
+    /// <summary>
+    ///     Enum type whose values are used as items of this group.
+    /// </summary>
+    [GeneratedDirectProperty]
+    public partial Type? Enum { get; set; }
 
-    public static readonly DirectProperty<RadioButtonGroup, RelayCommand<Button>> ItemClickCommandProperty = AvaloniaProperty.RegisterDirect<RadioButtonGroup, RelayCommand<Button>>(nameof(ItemClickCommand), o => o.ItemClickCommand, (o, v) => o.ItemClickCommand = v);
+    [GeneratedDirectProperty]
+    public partial RelayCommand<Button> ItemClickCommand { get; private set; }
 
-    private Type? @enum;
-    private RelayCommand<Button> itemClickCommand;
-
-    public Type? Enum
-    {
-        get => @enum;
-        set
-        {
-            if (value is not { IsEnum: true })
-            {
-                return;
-            }
-
-            ItemsSource = System.Enum.GetValues(value);
-            SetAndRaise(EnumProperty, ref @enum, value);
-        }
-    }
-
-    public RelayCommand<Button> ItemClickCommand
-    {
-        get => itemClickCommand;
-        private set => SetAndRaise(ItemClickCommandProperty, ref itemClickCommand, value);
-    }
-
-    public object? SelectedItem
-    {
-        get => GetValue(SelectedItemProperty);
-        set => SetValue(SelectedItemProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial object? SelectedItem { get; set; }
 
     public RadioButtonGroup()
     {
-        itemClickCommand = new RelayCommand<Button>(param => SelectedItem = param.Tag);
+        ItemClickCommand = new RelayCommand<Button>(param => SelectedItem = param.Tag);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == EnumProperty && change.GetNewValue<Type?>() is { IsEnum: true } enumType)
+        {
+            ItemsSource = System.Enum.GetValues(enumType);
+        }
     }
 
     protected override Type StyleKeyOverride { get; } = typeof(ItemsControl);

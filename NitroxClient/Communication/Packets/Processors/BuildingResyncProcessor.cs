@@ -150,6 +150,7 @@ internal sealed class BuildingResyncProcessor(Entities entities, EntityMetadataM
 
         yield return BuildEntitySpawner.SetupBase(buildEntity, @base, entities);
         yield return MoonpoolManager.RestoreMoonpools(buildEntity.ChildEntities.OfType<MoonpoolEntity>(), @base);
+        BulkheadDoorManager.RestoreDoors(buildEntity.ChildEntities.OfType<BulkheadDoorEntity>(), @base);
         yield return entities.SpawnBatchAsync(buildEntity.ChildEntities.OfType<PlayerEntity>().ToList<Entity>(), false, false);
 
         foreach (Entity childEntity in buildEntity.ChildEntities)

@@ -10,7 +10,8 @@ internal static class RaycastHelper
     private static readonly IComparer<RaycastHit> rayHitDistanceComparer = Comparer<RaycastHit>.Create((a, b) => a.distance.CompareTo(b.distance));
     private static Camera? MainCamera => field = field.AliveOrNull() ? field : Camera.main;
 
-    public static RaycastHit? GetClosestHitFromAim(float maxDistance, float minDistance = 3, int hitBufferSize = 64)
+    /// <param name="ignored">Colliders in this hierarchy are skipped, e.g. the player's own.</param>
+    public static RaycastHit? GetClosestHitFromAim(float maxDistance, Transform? ignored = null, int hitBufferSize = 64)
     {
         if (!MainCamera)
         {
@@ -29,7 +30,7 @@ internal static class RaycastHelper
                 for (int i = 0; i < hitAmount; i++)
                 {
                     RaycastHit hit = hits[i];
-                    if (hit.collider.isTrigger || hit.distance < minDistance)
+                    if (hit.collider.isTrigger || (ignored && hit.collider.transform.IsChildOf(ignored)))
                     {
                         continue;
                     }
