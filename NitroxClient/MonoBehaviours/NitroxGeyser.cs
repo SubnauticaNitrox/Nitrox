@@ -29,8 +29,6 @@ public class NitroxGeyser : MonoBehaviour
         float timePassed = DayNightCycle.main.timePassedAsFloat;
         float timeSinceLastErupt = (timePassed - geyserEntity.StartEruptTime) % eruptInterval;
         lastEruptTime = timePassed - timeSinceLastErupt;
-
-        geyser.CancelInvoke(nameof(Geyser.Erupt));
     }
 
     public void Update()

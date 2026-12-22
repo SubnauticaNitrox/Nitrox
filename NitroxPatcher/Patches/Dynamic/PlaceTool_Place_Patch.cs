@@ -6,11 +6,11 @@ namespace NitroxPatcher.Patches.Dynamic;
 public sealed partial class PlaceTool_Place_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((PlaceTool t) => t.Place());
-    public static bool RunningThisFrame;
+    public static bool Running { private set; get; }
 
     public static void Prefix()
     {
-        RunningThisFrame = true;
+        Running = true;
     }
 
     public static void Postfix(PlaceTool __instance, bool __result)
@@ -23,6 +23,6 @@ public sealed partial class PlaceTool_Place_Patch : NitroxPatch, IDynamicPatch
 
     public static void Finalizer()
     {
-        RunningThisFrame = false;
+        Running = false;
     }
 }

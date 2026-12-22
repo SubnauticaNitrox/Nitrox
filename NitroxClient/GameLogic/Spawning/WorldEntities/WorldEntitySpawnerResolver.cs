@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using NitroxClient.GameLogic.Spawning.Metadata;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using NitroxClient.GameLogic.Spawning.Metadata;
 
 namespace NitroxClient.GameLogic.Spawning.WorldEntities;
 
@@ -25,7 +25,7 @@ internal sealed class WorldEntitySpawnerResolver
         prefabPlaceholderEntitySpawner = new PrefabPlaceholderEntitySpawner(defaultEntitySpawner);
         placeholderGroupWorldEntitySpawner = new PlaceholderGroupWorldEntitySpawner(entities, this, prefabPlaceholderEntitySpawner);
         serializedWorldEntitySpawner = new SerializedWorldEntitySpawner();
-        geyserWorldEntitySpawner = new GeyserWorldEntitySpawner(entities);
+        geyserWorldEntitySpawner = new GeyserWorldEntitySpawner();
         reefbackChildEntitySpawner = new ReefbackChildEntitySpawner();
         reefbackEntitySpawner = new ReefbackEntitySpawner(reefbackChildEntitySpawner, entities);
         creatureRespawnEntitySpawner = new CreatureRespawnEntitySpawner(simulationOwnership);

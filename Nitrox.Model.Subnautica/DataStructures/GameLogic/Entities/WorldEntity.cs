@@ -86,7 +86,7 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities
             Metadata = metadata;
             ParentId = parentId;
             Transform = transform;
-            ChildEntities = childEntities;
+            ChildEntities = childEntities ?? [];
             Level = level;
             ClassId = classId;
             SpawnedByServer = spawnedByServer;

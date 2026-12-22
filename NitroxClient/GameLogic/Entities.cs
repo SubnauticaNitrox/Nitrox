@@ -200,8 +200,9 @@ namespace NitroxClient.GameLogic
                 {
                     continue;
                 }
-                if (WasAlreadySpawned(entity) && !forceRespawn)
+                if (!forceRespawn && WasAlreadySpawned(entity, out GameObject existingGameObject))
                 {
+                    entityMetadataManager.ApplyMetadata(existingGameObject, entity.Metadata);
                     simulationOwnership.ApplyNewerSimulation(entity.Id);
                     continue;
                 }
@@ -304,11 +305,12 @@ namespace NitroxClient.GameLogic
         // Entites can sometimes be spawned as one thing but need to be respawned later as another.  For example, a flare
         // spawned inside an Inventory as an InventoryItemEntity can later be dropped in the world as a WorldEntity. Another
         // example would be a base ghost that needs to be respawned a completed piece.
-        public bool WasAlreadySpawned(Entity entity)
+        public bool WasAlreadySpawned(Entity entity, out GameObject gameObject)
         {
+            gameObject = null;
             if (spawnedAsType.TryGetValue(entity.Id, out Type type))
             {
-                return type == entity.GetType() && NitroxEntity.TryGetObjectFrom(entity.Id, out _);
+                return type == entity.GetType() && NitroxEntity.TryGetObjectFrom(entity.Id, out gameObject);
             }
 
             return false;

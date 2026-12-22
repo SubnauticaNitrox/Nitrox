@@ -26,12 +26,19 @@ public class GhostEntity : ModuleEntity
 
     public new static GhostEntity MakeEmpty()
     {
-        return new GhostEntity();
+        return new GhostEntity
+        {
+            // Set to true to prevent movement simulation
+            SpawnedByServer = true
+        };
     }
 
-    /// <remarks>Used for deserialization</remarks>
+    /// <remarks>
+    /// Used for deserialization.
+    /// <see cref="WorldEntity.SpawnedByServer"/> is set to true to prevent movement simulation
+    /// </remarks>
     public GhostEntity(NitroxBaseFace baseFace, BaseData baseData, float constructedAmount, bool isInside, NitroxTransform transform, int level, string classId, bool spawnedByServer, NitroxId id, NitroxTechType techType, EntityMetadata metadata, NitroxId parentId, List<Entity> childEntities) :
-        base(constructedAmount, isInside, transform, level, classId, spawnedByServer, id, techType, metadata, parentId, childEntities)
+        base(constructedAmount, isInside, transform, level, classId, true, id, techType, metadata, parentId, childEntities)
     {
         BaseFace = baseFace;
         BaseData = baseData;
