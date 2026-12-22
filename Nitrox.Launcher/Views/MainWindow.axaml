@@ -224,7 +224,7 @@
                             <RadioButton
                                 Command="{Binding OpenLibraryViewCommand}"
                                 Content="Library"
-                                IsChecked="{Binding ActiveViewModel, Converter={converters:IsTypeConverter}, ConverterParameter={x:Type abstract:LibraryViewModel}, Mode=OneWay}"
+                                IsChecked="{Binding ActiveViewModel, Converter={converters:IsTypeConverter}, ConverterParameter={x:Type vm:LibraryViewModel}, Mode=OneWay}"
                                 Tag="/Assets/Images/tabs-icons/library.png"
                                 ToolTip.Tip="Manage your Nitrox library">
                             </RadioButton>

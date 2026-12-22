@@ -43,7 +43,7 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
     private readonly TaskQueueService taskQueueService;
 
     public LiteNetLibServerService(PlayerManager playerManager, SessionManager sessionManager, PacketSerializationService packetSerializationService, PacketRegistryService packetRegistryService, IOptions<SubnauticaServerOptions> options,
-                                   TaskQueueService taskQueueService, ILogger<LiteNetLibServerService> logger)
+                                   IOptions<ServerStartOptions> serverStartOptions, TaskQueueService taskQueueService, ILogger<LiteNetLibServerService> logger)
     {
         this.playerManager = playerManager;
         this.sessionManager = sessionManager;

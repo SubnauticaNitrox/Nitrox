@@ -282,7 +282,7 @@ internal sealed partial class GameInstallationService : ObservableObject
     {
         try
         {
-            await Task.Run(() => Directory.CreateDirectory(NitroxUser.CachePath));
+            await Task.Run(() => Directory.CreateDirectory(NitroxDirectory.CachePath));
             GameInstallationCacheData cacheData = new()
             {
                 KnownGames = InstalledGames.Select(Normalize).Where(game => !string.IsNullOrWhiteSpace(game.PathToGame)).ToList(),
@@ -301,7 +301,7 @@ internal sealed partial class GameInstallationService : ObservableObject
     {
         string cacheKey = $"game-installations-{gameInfo.Name.ToLowerInvariant()}";
         string hash = Convert.ToHexStringLower(MD5.HashData(Encoding.UTF8.GetBytes(cacheKey)));
-        return Path.Combine(NitroxUser.CachePath, $"nitrox_gi_{hash}.cache");
+        return Path.Combine(NitroxDirectory.CachePath, $"nitrox_gi_{hash}.cache");
     }
 
     private KnownGame? TryGetSelectedGame(GameInfo gameInfo, List<KnownGame> discoveredGames)

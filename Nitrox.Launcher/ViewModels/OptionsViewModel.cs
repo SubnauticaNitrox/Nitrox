@@ -17,6 +17,7 @@ using Nitrox.Launcher.ViewModels.Abstract;
 using Nitrox.Model.Core;
 using Nitrox.Model.Helper;
 using Nitrox.Model.Platforms.Discovery.Models;
+using Nitrox.Model.Platforms.OS.Shared;
 
 namespace Nitrox.Launcher.ViewModels;
 
@@ -106,17 +107,17 @@ internal partial class OptionsViewModel(GameInstallationService gameInstallation
             return;
         }
 
-        PirateDetection.TriggerOnDirectory(path);
+        PirateDetection.TriggerOnDirectory(selectedDirectory);
 
-        if (!FileSystem.Instance.IsWritable(path))
+        if (!FileSystem.Instance.IsWritable(selectedDirectory))
         {
             // Targeted game directory needs to be writable (Nitrox patches files into it)
-            if (!FileSystem.Instance.SetFullAccessToCurrentUser(path))
+            if (!FileSystem.Instance.SetFullAccessToCurrentUser(selectedDirectory))
             {
                 LauncherNotifier.Error(
                     RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
                         ? "Restart Nitrox Launcher as admin to allow Nitrox to change permissions as needed. This is only needed once."
-                        : $"Unable to set permissions on the directories at '{path}'. Please grant read and write permissions so Nitrox can work properly."
+                        : $"Unable to set permissions on the directories at '{selectedDirectory}'. Please grant read and write permissions so Nitrox can work properly."
                 );
 
                 return;

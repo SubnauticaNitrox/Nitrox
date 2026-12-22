@@ -417,7 +417,7 @@ internal sealed class RecentServerStatusService
         }
     }
 
-    private static string GetCachePath() => Path.Combine(NitroxUser.CachePath, RECENT_SERVERS_CACHE_FILE_NAME);
+    private static string GetCachePath() => Path.Combine(NitroxDirectory.CachePath, RECENT_SERVERS_CACHE_FILE_NAME);
 
     private static string GetEndpointKey(RecentServerCacheEntry entry) => GetEndpointKey(entry.Address, entry.Port);
 
@@ -444,7 +444,7 @@ internal sealed class RecentServerStatusService
 
     private static void SaveCache(RecentServersCacheData data)
     {
-        Directory.CreateDirectory(NitroxUser.CachePath);
+        Directory.CreateDirectory(NitroxDirectory.CachePath);
         string serialized = JsonSerializer.Serialize(data, jsonSerializerOptions);
         File.WriteAllText(GetCachePath(), serialized);
     }
