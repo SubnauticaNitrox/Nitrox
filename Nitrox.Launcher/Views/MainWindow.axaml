@@ -221,13 +221,13 @@
                                 IsChecked="{Binding ActiveViewModel, Converter={converters:IsTypeConverter}, ConverterParameter={x:Type abstract:IServerViewModel}, Mode=OneWay}"
                                 Tag="/Assets/Images/tabs-icons/server.png"
                                 ToolTip.Tip="Configure and start servers" />
-                            <RadioButton
+                            <!--<RadioButton
                                 Command="{Binding OpenLibraryViewCommand}"
                                 Content="Library"
                                 IsChecked="{Binding ActiveViewModel, Converter={converters:IsTypeConverter}, ConverterParameter={x:Type vm:LibraryViewModel}, Mode=OneWay}"
                                 Tag="/Assets/Images/tabs-icons/library.png"
                                 ToolTip.Tip="Manage your Nitrox library">
-                            </RadioButton>
+                            </RadioButton>-->
                             <TextBlock Classes="subheader">EXPLORE</TextBlock>
                             <RadioButton
                                 Command="{Binding OpenCommunityViewCommand}"
