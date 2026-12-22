@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFramework>net11.0</TargetFramework>
         <OutputType>Exe</OutputType>
     </PropertyGroup>
-    
+
     <ItemGroup>
         <ProjectReference Include="..\Nitrox.Model.Subnautica\Nitrox.Model.Subnautica.csproj" />
     </ItemGroup>
@@ -13,7 +13,6 @@
         <PackageReference Include="AssetsTools.NET" />
         <PackageReference Include="MagicOnion.Client" />
         <PackageReference Include="Microsoft.Extensions.Hosting" />
-        <PackageReference Include="SixLabors.ImageSharp" />
         <PackageReference Include="ZLogger" />
         <PackageReference Include="ServiceScan.SourceGenerator">
             <PrivateAssets>all</PrivateAssets>
@@ -26,7 +25,7 @@
             <HintPath>..\Nitrox.Assets.Subnautica\protobuf-net.dll</HintPath>
         </Reference>
     </ItemGroup>
-    
+
     <ItemGroup>
         <Content Include="..\Nitrox.Assets.Subnautica\**\*.tpk" CopyToOutputDirectory="PreserveNewest" Visible="false" />
         <Content Include="..\Nitrox.Assets.Subnautica\**\*.csv" CopyToOutputDirectory="PreserveNewest" Visible="false" />
@@ -35,7 +34,7 @@
     <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
         <_ServerDevelopmentJsonFilePath>$(MSBuildThisFileDirectory)\server.Development.json</_ServerDevelopmentJsonFilePath>
     </PropertyGroup>
-    
+
     <!-- Allow NSubstitute to proxy internal types (e.g. IEntityDistributionsAccessor) from Nitrox.Test -->
     <ItemGroup>
         <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">

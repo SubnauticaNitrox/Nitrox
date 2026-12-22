@@ -119,7 +119,8 @@ internal sealed class BuildingManager
                 }
                 else
                 {
-                    entityRegistry.RemoveEntity(entity.Id);
+                    // Also out of its cell, which is what a joining player is sent
+                    worldEntityManager.TryDestroyEntity(entity.Id, out _);
                 }
             }
 
@@ -202,6 +203,13 @@ internal sealed class BuildingManager
             if (entityRegistry.TryGetEntityById(updatedMoonpool.Key, out MoonpoolEntity childEntity))
             {
                 childEntity.Cell = updatedMoonpool.Value;
+            }
+        }
+        foreach (KeyValuePair<NitroxId, NitroxBaseFace> updatedBulkheadDoor in updateBase.UpdatedBulkheadDoors)
+        {
+            if (entityRegistry.TryGetEntityById(updatedBulkheadDoor.Key, out BulkheadDoorEntity childEntity))
+            {
+                childEntity.Face = updatedBulkheadDoor.Value;
             }
         }
         foreach (KeyValuePair<NitroxId, NitroxInt3> updatedMapRoom in updateBase.UpdatedMapRooms)

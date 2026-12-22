@@ -14,6 +14,7 @@ using Nitrox.Launcher.Models.Design;
 using Nitrox.Launcher.Models.Services;
 using Nitrox.Launcher.Models.Utils;
 using Nitrox.Launcher.ViewModels.Abstract;
+using Nitrox.Model.Constants;
 using Nitrox.Model.Core;
 using Nitrox.Model.Helper;
 using Nitrox.Model.Logger;
@@ -26,7 +27,6 @@ namespace Nitrox.Launcher.ViewModels;
 internal partial class LaunchGameViewModel(DialogService dialogService, ServerService serverService, OptionsViewModel optionsViewModel, IKeyValueStore keyValueStore, GameInstallationService gameInstallationService)
     : RoutableViewModelBase
 {
-    public static Task<string>? LastFindSubnauticaTask;
     private static bool hasInstantLaunched;
 
     [ObservableProperty]
@@ -130,11 +130,9 @@ internal partial class LaunchGameViewModel(DialogService dialogService, ServerSe
                         return false;
                     }
 
-                    File.Copy(
-                        patcherDllPath,
-                        Path.Combine(NitroxUser.GamePath, GameInfo.Subnautica.DataFolder, "Managed", PATCHER_DLL_NAME),
-                        true
-                    );
+                    string patcherTargetPath = Path.Combine(NitroxUser.GamePath, GameInfo.Subnautica.DataFolder, "Managed", PATCHER_DLL_NAME);
+                    File.Copy(patcherDllPath, patcherTargetPath, true);
+                    CopyDebugSymbols(patcherDllPath, patcherTargetPath);
                 }
                 catch (IOException ex)
                 {
@@ -142,10 +140,6 @@ internal partial class LaunchGameViewModel(DialogService dialogService, ServerSe
                 }
 
                 // Try inject Nitrox into Subnautica code.
-                if (LastFindSubnauticaTask != null)
-                {
-                    await LastFindSubnauticaTask;
-                }
                 await NitroxEntryPatch.Apply(NitroxUser.GamePath);
 
                 if (QModHelper.IsQModInstalled(NitroxUser.GamePath))
@@ -178,6 +172,32 @@ internal partial class LaunchGameViewModel(DialogService dialogService, ServerSe
         string fromValue = HttpUtility.UrlEncode($"{DateTime.UtcNow.AddYears(-1):M/d/yyyy}");
         string toValue = HttpUtility.UrlEncode($"{DateTime.UtcNow:M/d/yyyy}");
         OpenUri($"github.com/SubnauticaNitrox/Nitrox/graphs/contributors?from={fromValue}&to={toValue}");
+    }
+
+    /// <summary>
+    ///     Keeps the .pdb symbols (read by the game's Mono debugger) next to the copied dll so breakpoints bind.
+    ///     A missing source pdb removes a stale one, as a pdb from another build is silently ignored by Mono.
+    /// </summary>
+    [Conditional("DEBUG")]
+    private static void CopyDebugSymbols(string sourceDllPath, string targetDllPath)
+    {
+        try
+        {
+            string sourcePdb = Path.ChangeExtension(sourceDllPath, ".pdb");
+            string targetPdb = Path.ChangeExtension(targetDllPath, ".pdb");
+            if (File.Exists(sourcePdb))
+            {
+                File.Copy(sourcePdb, targetPdb, true);
+            }
+            else if (File.Exists(targetPdb))
+            {
+                File.Delete(targetPdb);
+            }
+        }
+        catch (IOException ex)
+        {
+            Log.Error(ex, "Unable to copy debug symbols next to the patcher dll");
+        }
     }
 
     /// <summary>
@@ -231,15 +251,36 @@ internal partial class LaunchGameViewModel(DialogService dialogService, ServerSe
 
         // Start game & gaming platform if needed.
         string launchArguments = $"{keyValueStore.GetLaunchArguments(gameInfo)} {string.Join(" ", args ?? NitroxEnvironment.CommandLineArgs)}";
-        ProcessEx game = NitroxUser.GamePlatform switch
+
+        if (keyValueStore.GetIsDiscordEnabled() && !launchArguments.Contains(DiscordConstants.ENABLE_ARG, StringComparison.OrdinalIgnoreCase))
         {
-            Steam => await Steam.StartGameAsync(gameExePath, launchArguments, gameInfo.SteamAppId, ShouldSkipSteam(launchArguments), keyValueStore.GetUseBigPictureMode()),
-            EpicGames => await EpicGames.StartGameAsync(gameExePath, launchArguments),
-            HeroicGames => await HeroicGames.StartGameAsync(gameInfo.EgsNamespace, launchArguments),
-            MSStore => await MSStore.StartGameAsync(gameExePath, launchArguments),
-            Discord => await Discord.StartGameAsync(gameExePath, launchArguments),
-            _ => await Standalone.StartGameAsync(gameExePath, launchArguments),
-        };
+            launchArguments = $"{launchArguments} {DiscordConstants.ENABLE_ARG}";
+        }
+
+        ProcessEx game;
+        try
+        {
+            game = NitroxUser.GamePlatform switch
+            {
+                // TODO: Pass ILogger instead of "onWarning" Action<string>.
+                Steam => await Steam.StartGameAsync(gameExePath, launchArguments, gameInfo.SteamAppId, ShouldSkipSteam(launchArguments), keyValueStore.GetUseBigPictureMode(), message =>
+                {
+                    Log.Warn(message);
+                    LauncherNotifier.Warning(message);
+                }),
+                EpicGames => await EpicGames.StartGameAsync(gameExePath, launchArguments),
+                HeroicGames => await HeroicGames.StartGameAsync(gameInfo.EgsNamespace, launchArguments),
+                MSStore => await MSStore.StartGameAsync(gameExePath, launchArguments),
+                Discord => await Discord.StartGameAsync(gameExePath, launchArguments),
+                _ => await Standalone.StartGameAsync(gameExePath, launchArguments),
+            };
+        }
+        // MacOS errno 86 correspond to POSIX's EBADARCH, indicating the executable's CPU architecture is unsupported and requires Rosetta
+        // https://support.apple.com/en-us/102527
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 86 && RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+        {
+            throw new PlatformNotSupportedException("Rosetta 2 is required to run Subnautica on Apple Silicon Macs. Install it by running 'softwareupdate --install-rosetta --agree-to-license' in a terminal, then try again.", ex);
+        }
 
         if (game is null)
         {

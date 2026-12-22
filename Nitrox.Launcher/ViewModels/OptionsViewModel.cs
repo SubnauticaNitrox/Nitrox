@@ -1,4 +1,6 @@
 ﻿using System;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -46,17 +48,20 @@ internal partial class OptionsViewModel(GameInstallationService gameInstallation
     public partial bool ShowResetArgsBtn { get; set; }
 
     [ObservableProperty]
-    public partial bool LightModeEnabled { get; set; }
+    public partial bool IsLightModeEnabled { get; set; }
 
     [ObservableProperty]
     public partial bool AllowMultipleGameInstances { get; set; }
 
     [ObservableProperty]
-    public partial bool UseBigPictureMode { get; set; }    
+    public partial bool UseBigPictureMode { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsDiscordEnabled { get; set; }
 
     [ObservableProperty]
     public partial bool IsInReleaseMode { get; set; }
-    
+
     private static string DefaultLaunchArg => "-vrmode none";
     private bool isResettingArgs;
 
@@ -65,18 +70,19 @@ internal partial class OptionsViewModel(GameInstallationService gameInstallation
         SelectedGame = gameInstallationService.SelectedGame;
         KnownGames = gameInstallationService.InstalledGames;
         LaunchArgs = keyValueStore.GetLaunchArguments(GameInfo.Subnautica, DefaultLaunchArg);
-        ProgramDataPath = NitroxUser.AppDataPath;
-        ScreenshotsPath = NitroxUser.ScreenshotsPath;
-        SavesPath = keyValueStore.GetSavesFolderDir();
+        ProgramDataPath = NitroxDirectory.ConfigPath;
+        ScreenshotsPath = NitroxDirectory.ScreenshotsPath;
+        SavesPath = keyValueStore.GetSavesPath();
         LogsPath = Model.Logger.Log.LogDirectory;
-        LightModeEnabled = keyValueStore.GetIsLightModeEnabled();
+        IsLightModeEnabled = keyValueStore.GetIsLightModeEnabled();
         AllowMultipleGameInstances = keyValueStore.GetIsMultipleGameInstancesAllowed();
         UseBigPictureMode = keyValueStore.GetUseBigPictureMode();
+        IsDiscordEnabled = keyValueStore.GetIsDiscordEnabled();
         IsInReleaseMode = NitroxEnvironment.IsReleaseMode;
     }
 
     [RelayCommand]
-    private async Task AddGameInstallation()
+    private async Task AddGameInstallation() // private static void SetTargetedSubnauticaPath(string path)
     {
         string selectedDirectory = await storageService.OpenFolderPickerAsync("Select Subnautica installation directory", SelectedGame.PathToGame);
         if (string.IsNullOrWhiteSpace(selectedDirectory))
@@ -98,6 +104,23 @@ internal partial class OptionsViewModel(GameInstallationService gameInstallation
                 LauncherNotifier.Error(errorMessage);
             }
             return;
+        }
+
+        PirateDetection.TriggerOnDirectory(path);
+
+        if (!FileSystem.Instance.IsWritable(path))
+        {
+            // Targeted game directory needs to be writable (Nitrox patches files into it)
+            if (!FileSystem.Instance.SetFullAccessToCurrentUser(path))
+            {
+                LauncherNotifier.Error(
+                    RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+                        ? "Restart Nitrox Launcher as admin to allow Nitrox to change permissions as needed. This is only needed once."
+                        : $"Unable to set permissions on the directories at '{path}'. Please grant read and write permissions so Nitrox can work properly."
+                );
+
+                return;
+            }
         }
 
         SelectedGame = gameInstallationService.SelectedGame;
@@ -187,7 +210,7 @@ internal partial class OptionsViewModel(GameInstallationService gameInstallation
     {
         try
         {
-            if (!OpenDirectory(dir))
+            if (!OpenPath(dir))
             {
                 LauncherNotifier.Error("Can't open. Directory does not exist.");
             }
@@ -198,7 +221,7 @@ internal partial class OptionsViewModel(GameInstallationService gameInstallation
         }
     }
 
-    partial void OnLightModeEnabledChanged(bool value)
+    partial void OnIsLightModeEnabledChanged(bool value)
     {
         keyValueStore.SetIsLightModeEnabled(value);
         Dispatcher.UIThread.Invoke(() => Application.Current!.RequestedThemeVariant = value ? ThemeVariant.Light : ThemeVariant.Dark);
@@ -212,7 +235,7 @@ internal partial class OptionsViewModel(GameInstallationService gameInstallation
         }
         keyValueStore.SetIsMultipleGameInstancesAllowed(value);
     }
-    
+
     partial void OnUseBigPictureModeChanged(bool value)
     {
         if (value)
@@ -220,5 +243,10 @@ internal partial class OptionsViewModel(GameInstallationService gameInstallation
             AllowMultipleGameInstances = false;
         }
         keyValueStore.SetBigPictureMode(value);
+    }
+
+    partial void OnIsDiscordEnabledChanged(bool value)
+    {
+        keyValueStore.SetIsDiscordEnabled(value);
     }
 }

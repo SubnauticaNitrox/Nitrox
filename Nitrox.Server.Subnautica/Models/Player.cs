@@ -12,14 +12,39 @@ namespace Nitrox.Server.Subnautica.Models
 {
     internal sealed class Player
     {
+        private const ushort OFFLINE_SESSION_ID = 0;
+
         private readonly ThreadSafeSet<AbsoluteEntityCell> visibleCells;
+
+        private ushort sessionId;
 
         public ThreadSafeList<NitroxTechType> UsedItems { get; }
         public Optional<NitroxId>[] QuickSlotsBindingIds { get; set; }
 
         public PlayerContext? PlayerContext { get; set; }
-        public PeerId Id { get; init; }
-        public SessionId SessionId { get; set; }
+        /// <inheritdoc cref="Nitrox.Model.Core.PeerId" />
+        public PeerId PeerId { get; init; }
+
+        /// <inheritdoc cref="Nitrox.Model.Core.SessionId" />
+        public SessionId SessionId
+        {
+            get => Interlocked.CompareExchange(ref sessionId, OFFLINE_SESSION_ID, OFFLINE_SESSION_ID);
+            set => Interlocked.Exchange(ref sessionId, value);
+        }
+
+        public bool IsOnline
+        {
+            get => SessionId != OFFLINE_SESSION_ID;
+            set
+            {
+                if (value)
+                {
+                    throw new InvalidOperationException($"{nameof(Player)} cannot be put in an online state without a {nameof(SessionId)}!");
+                }
+                SessionId = OFFLINE_SESSION_ID;
+            }
+        }
+
         public string Name { get; }
         public bool IsPermaDeath { get; set; }
         public NitroxVector3 Position { get; set; }
@@ -41,13 +66,13 @@ namespace Nitrox.Server.Subnautica.Models
 
         public PlayerEntity Entity { get; set; }
 
-        public Player(PeerId id, SessionId sessionId, string name, bool isPermaDeath, PlayerContext? playerContext,
+        public Player(PeerId peerId, SessionId sessionId, string name, bool isPermaDeath, PlayerContext? playerContext,
                       NitroxVector3 position, NitroxQuaternion rotation, NitroxId playerId, Optional<NitroxId> subRootId, Perms perms, PlayerStatsData stats, SubnauticaGameMode gameMode,
                       IEnumerable<NitroxTechType> usedItems, Optional<NitroxId>[] quickSlotsBindingIds,
                       IDictionary<string, NitroxId> equippedItems, IDictionary<string, float> personalCompletedGoalsWithTimestamp, IDictionary<string, PingInstancePreference> pingInstancePreferences, IList<int> pinnedRecipePreferences, bool inPrecursor,
                       bool displaySurfaceWater)
         {
-            Id = id;
+            PeerId = peerId;
             SessionId = sessionId;
             Name = name;
             IsPermaDeath = isPermaDeath;
@@ -101,7 +126,7 @@ namespace Nitrox.Server.Subnautica.Models
 
         public override int GetHashCode()
         {
-            return Id.GetHashCode();
+            return PeerId.GetHashCode();
         }
 
         public void AddCells(IEnumerable<AbsoluteEntityCell> cells)
@@ -153,12 +178,7 @@ namespace Nitrox.Server.Subnautica.Models
 
         public override string ToString()
         {
-            return $"[Player - SessionId: {Id}, Name: {Name}, Perms: {Permissions}, Position: {Position}]";
-        }
-
-        private bool Equals(Player other)
-        {
-            return Id == other.Id;
+            return $"[{nameof(Player)} - {nameof(PeerId)}: {PeerId}, {nameof(Name)}: {Name}, Perms: {Permissions}, {nameof(Position)}: {Position}]";
         }
 
         /// <summary>
@@ -168,6 +188,11 @@ namespace Nitrox.Server.Subnautica.Models
         internal List<AbsoluteEntityCell> GetVisibleCells()
         {
             return [.. visibleCells];
+        }
+
+        private bool Equals(Player other)
+        {
+            return PeerId == other.PeerId;
         }
     }
 }

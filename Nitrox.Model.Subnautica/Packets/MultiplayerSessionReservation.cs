@@ -6,25 +6,22 @@ using Nitrox.Model.Packets;
 namespace Nitrox.Model.Subnautica.Packets;
 
 [Serializable]
-public class MultiplayerSessionReservation : CorrelatedPacket
+public sealed class MultiplayerSessionReservation(
+    SessionId sessionId,
+    MultiplayerSessionReservationState reservationState = MultiplayerSessionReservationState.RESERVED,
+    string? rejectionReason = null)
+    : Packet
 {
-    public MultiplayerSessionReservation(string correlationId, MultiplayerSessionReservationState reservationState) : base(correlationId)
-    {
-        ReservationState = reservationState;
-    }
-
-    public MultiplayerSessionReservation(string correlationId, SessionId sessionId, string reservationKey,
-                                         MultiplayerSessionReservationState reservationState = MultiplayerSessionReservationState.RESERVED) : this(correlationId, reservationState)
-    {
-        SessionId = sessionId;
-        ReservationKey = reservationKey;
-    }
-
     /// <summary>
     ///     Gets the session id of the player.
     /// </summary>
-    public SessionId SessionId { get; }
+    public SessionId SessionId { get; } = sessionId;
 
-    public string ReservationKey { get; }
-    public MultiplayerSessionReservationState ReservationState { get; }
+    public MultiplayerSessionReservationState ReservationState { get; } = reservationState;
+
+    /// <summary>
+    ///     Optional human-readable detail shown to the player on top of the generic <see cref="ReservationState" />
+    ///     description, e.g. the reason and expiry of a ban. <see langword="null" /> when there is nothing to add.
+    /// </summary>
+    public string? RejectionReason { get; } = rejectionReason;
 }

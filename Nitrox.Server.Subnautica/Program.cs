@@ -10,6 +10,7 @@ using Nitrox.Server.Subnautica.Models;
 using Nitrox.Server.Subnautica.Models.Factories;
 using Nitrox.Server.Subnautica.Models.Serialization;
 using Nitrox.Server.Subnautica.Services;
+using Nitrox.Server.Subnautica.Services.Core;
 
 namespace Nitrox.Server.Subnautica;
 
@@ -45,6 +46,7 @@ internal sealed class Program
                                            .Build();
         startOptions = new ServerStartOptions();
         configuration.Bind(startOptions);
+        ConsoleUnhandledErrorHandler.WaitForKey = !startOptions.IsEmbedded;
 
         if (startOptions.GamePath == null)
         {
@@ -54,7 +56,7 @@ internal sealed class Program
             }
             startOptions.GamePath = NitroxUser.GamePath;
         }
-        startOptions.NitroxAppDataPath ??= NitroxUser.AppDataPath;
+        startOptions.NitroxAppDataPath ??= NitroxDirectory.ConfigPath;
         startOptions.NitroxAssetsPath ??= NitroxUser.AssetsPath;
 
         // This hacky code is needed because server still requires game code to startup.
@@ -107,12 +109,15 @@ internal sealed class Program
                .AddAppEvents()
                .AddAdminFeatures()
                .AddKeyedSingleton("startup", serverStartStopWatch)
+               .AddHostedSingletonService<TaskQueueService>()
                .AddHostedSingletonService<HibernateService>()
                .AddHostedSingletonService<StatusService>()
                .AddHostedSingletonService<PortForwardService>()
                .AddHostedSingletonService<LanBroadcastService>()
                .AddHostedSingletonService<MemoryService>()
                .AddHostedSingletonService<RestartService>()
+               .AddHostedSingletonService<BanService>()
+               .AddHostedSingletonService<IProgressReporter, ServerLoadingProgressService>()
                .AddSingleton<RandomFactory>()
                .AddSingleton<NtpSyncer>()
                .AddSingleton<SubnauticaServerProtoBufSerializer>()

@@ -2,6 +2,7 @@ using System.Net;
 using System.Runtime.CompilerServices;
 using Nitrox.Model.Core;
 using Nitrox.Server.Subnautica.Models.Commands.Core;
+using Nitrox.Server.Subnautica.Models.Helper;
 using Nitrox.Server.Subnautica.Models.Logging;
 using Nitrox.Server.Subnautica.Models.Logging.Scopes;
 
@@ -79,11 +80,11 @@ internal static partial class LoggerExtensions
     [ZLoggerMessage(Level = LogLevel.Information, Message = "Opening directory {Path}")]
     public static partial void LogOpenDirectory(this ILogger logger, string path);
 
-    [ZLoggerMessage(Level = LogLevel.Error, Message = "Unable to open directory {Path} because it does not exist")]
-    public static partial void LogOpenDirectoryNotExists(this ILogger logger, string path);
-
     [ZLoggerMessage(Level = LogLevel.Information, Message = "Server password changed to '{Password}' by '{PlayerName}' on session #{SessionId}")]
     public static partial void LogServerPasswordChanged(this ILogger logger, string password, string playerName, SessionId sessionId);
+
+    [ZLoggerMessage(Level = LogLevel.Debug, Message = "Loaded {Spawned} entities from batch ({X}, {Y}, {Z})")]
+    public static partial void LogEntitiesLoadedFromBatch(this ILogger logger, int spawned, int x, int y, int z);
 
     [ZLoggerMessage(Level = LogLevel.Trace, Message = "Adding {Handler}")]
     public static partial void LogCommandHandlerAdded(this ILogger logger, CommandHandlerEntry handler);
@@ -106,10 +107,18 @@ internal static partial class LoggerExtensions
 
         public IDisposable? BeginPrefixScope(string prefix) => logger.BeginScope(new PrefixScope(prefix));
 
-        /// <inheritdoc cref="CaptureScope" />
-        public CaptureScope BeginCaptureScope()
+        /// <inheritdoc cref="AtomicScope" />
+        public AtomicScope BeginAtomicScope()
         {
-            CaptureScope scope = new();
+            AtomicScope scope = new();
+            scope.InnerDisposable = logger.BeginScope(scope);
+            return scope;
+        }
+
+        /// <inheritdoc cref="CaptureScope" />
+        public CaptureScope BeginCaptureScope(bool logCapturedLogsOnDispose = false)
+        {
+            CaptureScope scope = new(logCapturedLogsOnDispose ? logger : null);
             IDisposable disposable = logger.BeginScope(scope);
             scope.InnerDisposable = disposable;
             return scope;

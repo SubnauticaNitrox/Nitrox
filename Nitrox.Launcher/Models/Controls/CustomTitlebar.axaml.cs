@@ -9,45 +9,14 @@ namespace Nitrox.Launcher.Models.Controls;
 
 public partial class CustomTitlebar : TemplatedControl
 {
-    public static readonly DirectProperty<CustomTitlebar, bool> ShowTitleProperty =
-        AvaloniaProperty.RegisterDirect<CustomTitlebar, bool>(
-            nameof(showTitle),
-            o => o.showTitle,
-            (o, v) => o.showTitle = v, true);
+    [GeneratedDirectProperty(UnsetValue = true)]
+    public partial bool ShowTitle { get; set; } = true;
 
-    public static readonly DirectProperty<CustomTitlebar, bool> CanMaximizeProperty =
-        AvaloniaProperty.RegisterDirect<CustomTitlebar, bool>(
-            nameof(CanMaximize),
-            o => o.CanMaximize,
-            (o, v) => o.CanMaximize = v, true);
+    [GeneratedDirectProperty(UnsetValue = true)]
+    public partial bool CanMaximize { get; set; } = true;
 
-    public static readonly DirectProperty<CustomTitlebar, bool> CanMinimizeProperty =
-        AvaloniaProperty.RegisterDirect<CustomTitlebar, bool>(
-            nameof(CanMinimize),
-            o => o.CanMinimize,
-            (o, v) => o.CanMinimize = v, true);
-
-    private bool showTitle = true;
-    private bool canMaximize = true;
-    private bool canMinimize = true;
-
-    public bool ShowTitle
-    {
-        get => showTitle;
-        set => SetAndRaise(ShowTitleProperty, ref showTitle, value);
-    }
-
-    public bool CanMaximize
-    {
-        get => canMaximize;
-        set => SetAndRaise(CanMaximizeProperty, ref canMaximize, value);
-    }
-
-    public bool CanMinimize
-    {
-        get => canMinimize;
-        set => SetAndRaise(CanMinimizeProperty, ref canMinimize, value);
-    }
+    [GeneratedDirectProperty(UnsetValue = true)]
+    public partial bool CanMinimize { get; set; } = true;
 
     [RelayCommand]
     public void Minimize()
