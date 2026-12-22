@@ -92,14 +92,13 @@ public class SimulationOwnership(IMultiplayerSession multiplayerSession, IPacket
         }
         else
         {
-
-            if (postponedTreatment)
+            if (!NitroxEntity.TryGetObjectFrom(simulatedEntity.Id, out GameObject gameObject) || postponedTreatment)
             {
                 // Replace with the newest grant in case the entity is still waiting to be spawned
                 newerSimulationById[simulatedEntity.Id] = simulatedEntity;
             }
 
-            if (TreatVehicleEntity(simulatedEntity.Id, false, simulatedEntity.LockType))
+            if (TreatVehicleEntity(simulatedEntity.Id, gameObject, false, simulatedEntity.LockType))
             {
                 return;
             }
@@ -169,7 +168,12 @@ public class SimulationOwnership(IMultiplayerSession multiplayerSession, IPacket
 
     public bool TreatVehicleEntity(NitroxId entityId, bool isLocalPlayerNewOwner, SimulationLockType simulationLockType)
     {
-        if (!NitroxEntity.TryGetObjectFrom(entityId, out GameObject gameObject) || !IsVehicle(gameObject))
+        return NitroxEntity.TryGetObjectFrom(entityId, out GameObject gameObject) && TreatVehicleEntity(entityId, gameObject, isLocalPlayerNewOwner, simulationLockType);
+    }
+
+    public bool TreatVehicleEntity(NitroxId entityId, GameObject gameObject, bool isLocalPlayerNewOwner, SimulationLockType simulationLockType)
+    {
+        if (!gameObject || !IsVehicle(gameObject))
         {
             return false;
         }

@@ -21,11 +21,9 @@ public class ReefbackChildEntity : WorldEntity
     }
 
     public ReefbackChildEntity(NitroxVector3 localPosition, NitroxQuaternion localRotation, NitroxVector3 scale, NitroxTechType techType, int level, string classId, bool spawnedByServer, NitroxId id, ReefbackEntity parentEntity, ReefbackChildType type) :
-        base(localPosition, localRotation, scale, techType, level, classId, spawnedByServer, id, null)
+        base(localPosition, localRotation, scale, techType, level, classId, spawnedByServer, id, parentEntity)
     {
         Type = type;
-        // Manually set ParentId instead of providing parentEntity to the base constructor to avoid having the Transform being parented
-        ParentId = parentEntity.Id;
     }
 
     /// <remarks>Used for deserialization</remarks>

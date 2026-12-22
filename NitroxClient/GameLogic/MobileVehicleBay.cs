@@ -38,8 +38,5 @@ public class MobileVehicleBay(Entities entities, SimulationOwnership simulationO
         bool changesPosition = SimulationWhitelist.ShouldSimulateEntityMovement(vehicleEntity);
         simulationOwnership.TakeOwnership(constructedObjectId, SimulationLockType.TRANSIENT, changesPosition);
         entities.BroadcastEntitySpawnedByClient(vehicleEntity, false, true);
-        // TODO: Fix remote players treating the SimulationOwnership change on the vehicle (they can't find it) even tho they're still in the
-        // process of spawning the said vehicle because it's done over multiple frames, while the SimulationOwnership packet is received
-        // right after the spawning started (so the processor won't find its target)
     }
 }

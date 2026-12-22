@@ -40,7 +40,7 @@ public class ModuleEntitySpawner : EntitySpawner<ModuleEntity>
             yield break;
         }
         GameObject moduleObject = result.Get().Value;
-        
+
         Optional<ItemsContainer> opContainer = InventoryContainerHelper.TryGetContainerByOwner(moduleObject);
         if (opContainer.HasValue)
         {
@@ -52,7 +52,7 @@ public class ModuleEntitySpawner : EntitySpawner<ModuleEntity>
         {
             yield return entities.SpawnBatchAsync(entity.ChildEntities.OfType<InstalledModuleEntity>().ToList<Entity>(), true);
         }
-        
+
         if (moduleObject.TryGetComponent(out PowerSource powerSource))
         {
             // TODO: Have synced/restored power
@@ -90,7 +90,10 @@ public class ModuleEntitySpawner : EntitySpawner<ModuleEntity>
             nitroxCyclops.Virtual.ReplicateConstructable(moduleObject.GetComponent<Constructable>());
         }
 
-        yield return BuildingPostSpawner.ApplyPostSpawner(moduleObject, moduleEntity.Id);
+        if (moduleEntity.ConstructedAmount >= 1f)
+        {
+            yield return BuildingPostSpawner.ApplyPostSpawner(moduleObject, moduleEntity.Id);
+        }
     }
 
     public static void ApplyModuleData(ModuleEntity moduleEntity, GameObject moduleObject, TaskResult<Optional<GameObject>> result = null)
@@ -110,7 +113,7 @@ public class ModuleEntitySpawner : EntitySpawner<ModuleEntity>
         // We need to force this state first because when we spawn constructables, they are constructed by default
         // some MonoBehaviours like TechLight need this intermediary step
         constructable.NotifyConstructedChanged(false);
-        
+
         // constructable._constructed must be the opposite value so SetState is effective
         bool constructed = moduleEntity.ConstructedAmount >= 1f;
         constructable._constructed = !constructed;

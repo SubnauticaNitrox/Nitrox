@@ -79,23 +79,29 @@ public class ReefbackChildEntitySpawner : IWorldEntitySpawner, IWorldEntitySyncS
     {
         Transform transform = gameObject.transform;
 
+        // We don't set the localScale because it is already correct from the prefab but the server doesn't know about it (which doesn't matter)
+        Vector3 prefabScale = transform.localScale;
+        // Apply local transform as a direct child of the Reefback
+        transform.SetParent(parentReefbackLife.transform, false);
         transform.localPosition = entity.Transform.LocalPosition.ToUnity();
         transform.localRotation = entity.Transform.LocalRotation.ToUnity();
-        // We don't set the localScale because it is already correct from the prefab but the server doesn't know about it (which doesn't matter)
 
         // Positioning from ReefbackLife.SpawnPlants and ReefbackLife.SpawnCreatures
+        // Then reparent to the actual corresponding slots' parent while keeping global transform which is now correct
         switch (entity.Type)
         {
             case ReefbackChildEntity.ReefbackChildType.PLANT:
-                transform.SetParent(parentReefbackLife.plantSlots[0].parent, false);
+                transform.SetParent(parentReefbackLife.plantSlots[0].parent, true);
                 gameObject.AddComponent<ReefbackPlant>();
                 break;
 
             case ReefbackChildEntity.ReefbackChildType.CREATURE:
-                transform.SetParent(parentReefbackLife.creatureSlots[0].parent, false);
+                transform.SetParent(parentReefbackLife.creatureSlots[0].parent, true);
                 gameObject.AddComponent<ReefbackCreature>();
                 break;
         }
+
+        transform.localScale = prefabScale;
 
         // Reefback children have a global position that gives them AbsoluteCellEntity that might differ from
         // their parent's, so just in case we mark them as OutOfCellEntity so server-side Player.CanSee returns true for them

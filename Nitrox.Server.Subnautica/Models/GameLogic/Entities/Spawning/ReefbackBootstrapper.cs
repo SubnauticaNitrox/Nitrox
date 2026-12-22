@@ -76,9 +76,7 @@ internal sealed class ReefbackBootstrapper : IEntityBootstrapper
 
             NitroxId id = generator.NextId();
             NitroxTransform plantTransform = new(slotTransform.Position, slotPlant.StartRotationQuaternion, NitroxVector3.One);
-            plantTransform.SetParent(plantSlotsRootTransform);
-            // It is necessary to set parent to null afterwards so that the entity doesn't accidentally modifies the transform by losing reference to the parent
-            plantTransform.SetParent(null, false);
+            plantTransform.SetParent(entity.Transform, true);
 
             UweWorldEntity? worldEntitiesResource = await subnauticaUweWorldEntityFactory.FindAsync(randomId);
             NitroxTechType nitroxTechType = worldEntitiesResource?.TechType ?? NitroxTechType.None;
@@ -117,8 +115,8 @@ internal sealed class ReefbackBootstrapper : IEntityBootstrapper
             {
                 NitroxId id = generator.NextId();
                 NitroxTransform creatureTransform = new(slotTransform.LocalPosition + random.NextInsideSphere(5f), slotTransform.LocalRotation, NitroxVector3.One);
-                creatureTransform.SetParent(CreatureSlotsRootTransform, false);
-                creatureTransform.SetParent(null, false);
+                creatureTransform.SetParent(creatureSlotsRootTransform, false);
+                creatureTransform.SetParent(entity.Transform, true);
 
                 UweWorldEntity? worldEntitiesResource = await subnauticaUweWorldEntityFactory.FindAsync(slotCreature.ClassId);
                 NitroxTechType nitroxTechType = worldEntitiesResource?.TechType ?? NitroxTechType.None;

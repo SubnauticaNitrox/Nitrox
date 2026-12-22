@@ -19,6 +19,7 @@ internal sealed class DefaultServerPacketProcessor(ILogger<DefaultServerPacketPr
     private readonly HashSet<Type> loggingPacketBlackList =
     [
         typeof(AnimationChangeEvent),
+        typeof(BenchChanged),
         typeof(PlayerMovement),
         typeof(ItemPosition),
         typeof(PlayerStats),
