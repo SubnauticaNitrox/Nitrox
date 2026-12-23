@@ -139,22 +139,28 @@
                                     </Transitions>
                                 </Setter>
                                 <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="BorderBrush" Value="Transparent" />
+                                <Setter Property="BorderThickness" Value="0" />
 
                                 <Style Selector="^:pointerover /template/ ContentPresenter">
                                     <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderBrush" Value="Transparent" />
                                     <Setter Property="Opacity" Value=".5" />
                                     <Setter Property="Cursor" Value="Hand" />
                                 </Style>
                                 <Style Selector="^:checked /template/ ContentPresenter">
                                     <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderBrush" Value="Transparent" />
                                 </Style>
                                 <Style Selector="^:pressed /template/ ContentPresenter">
                                     <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderBrush" Value="Transparent" />
                                     <Setter Property="RenderTransform" Value="scale(0.95)" />
                                 </Style>
                                 <Style Selector="^:disabled /template/ ContentPresenter">
                                     <Setter Property="TextBlock.Foreground" Value="{Binding $parent[Button].Foreground}" />
                                     <Setter Property="Background" Value="{Binding $parent[Button].Background}" />
+                                    <Setter Property="BorderBrush" Value="Transparent" />
                                 </Style>
                             </Style>
                         </ToggleButton.Styles>
