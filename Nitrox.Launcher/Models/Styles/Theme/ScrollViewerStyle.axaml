@@ -1,4 +1,4 @@
-﻿<Styles
+<Styles
     xmlns="https://github.com/avaloniaui"
     xmlns:behaviors="clr-namespace:Nitrox.Launcher.Models.Behaviors"
     xmlns:design="clr-namespace:Nitrox.Launcher.Models.Design"
@@ -202,11 +202,7 @@
                                 <Track.IncreaseButton>
                                     <RepeatButton Focusable="False" Name="PART_PageDownButton" />
                                 </Track.IncreaseButton>
-                                <Thumb
-                                    MinHeight="8"
-                                    RenderTransform="{DynamicResource VerticalSmallScrollThumbScaleTransform}"
-                                    RenderTransformOrigin="100%,50%"
-                                    Width="8" />
+                                <Thumb MinHeight="8" Width="8" />
                             </Track>
                         </Border>
                     </Grid>
@@ -235,11 +231,8 @@
                                 <Track.IncreaseButton>
                                     <RepeatButton Focusable="False" Name="PART_PageDownButton" />
                                 </Track.IncreaseButton>
-                                <Thumb
-                                    Height="8"
-                                    MinWidth="8"
-                                    RenderTransform="{DynamicResource HorizontalSmallScrollThumbScaleTransform}"
-                                    RenderTransformOrigin="50%,100%" />
+                                <Thumb Height="8"
+                                       MinWidth="8" />
                             </Track>
                         </Border>
                     </Grid>
