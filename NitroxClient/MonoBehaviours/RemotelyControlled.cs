@@ -31,10 +31,10 @@ public class RemotelyControlled : MonoBehaviour
             }
         }
 
-        // - non spline entities generally are dropped items/utility (like a flare or a pipe surface floater)
+        // - non locomotion entities generally are dropped items/utility (like a flare or a pipe surface floater)
         // we don't want the environment to interfere with their movement since the simulating player is already broadcasting movement
         // that was affected by those interactions
-        // - spline entities (Creatures) follow movements based on the local game's calculations so they need to be affected by gravity
+        // - locomotion entities (Creatures) follow movements based on the local game's calculations so they need to be affected by gravity
         // to not stay blocked in the air (for leviathans and other fishes jumping out of the water)
         // NB: WorldForces is responsible for applying gravity, currents, explosions
         if (worldForces && !hasLocomotion)
@@ -121,7 +121,7 @@ public class RemotelyControlled : MonoBehaviour
             return;
         }
 
-        // SwimBehaviour and WalkBehaviour will act the exact same, they both rely on their own GoToInternal
+        // WalkBehaviour inherits from SwimBehaviour, so both are covered by swimBehaviour and rely on their own GoToInternal override
         if (!swimBehaviour || !swimBehaviour.enabled)
         {
             return;

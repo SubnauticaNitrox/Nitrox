@@ -80,12 +80,6 @@ internal sealed class VehicleUndockingProcessor(Vehicles vehicles, PlayerManager
         }
         vehicles.SetOnPilotMode(packet.VehicleId, packet.SessionId, true);
 
-        if (vehicle.TryGetComponent(out MovementReplicator vehicleMovementReplicator))
-        {
-            vehicleMovementReplicator.enabled = true;
-            Log.Debug($"[{nameof(VehicleDockingProcessor)}] Enabled MovementReplicator on {packet.VehicleId}");
-        }
-
         Log.Debug("Set vehicle undocking complete");
     }
 }
