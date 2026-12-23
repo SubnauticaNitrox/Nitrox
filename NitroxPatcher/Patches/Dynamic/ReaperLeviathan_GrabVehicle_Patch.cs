@@ -20,7 +20,7 @@ public sealed partial class ReaperLeviathan_GrabVehicle_Patch : NitroxPatch, IDy
         {
             // we manually reset the release delay so that we can actually control it to broadcast it
             __instance.CancelInvoke(nameof(ReaperLeviathan.ReleaseVehicle));
-            // same calculation that in the function
+            // same calculation as in the function
             float releaseDelay = 8f + UnityEngine.Random.value * 5f;
             __instance.Invoke(nameof(ReaperLeviathan.ReleaseVehicle), releaseDelay);
 

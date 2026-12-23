@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Nitrox.Model.DataStructures;
+using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.Communication.NetworkingLayer.LiteNetLib;
@@ -30,7 +31,7 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
 
     /// <summary>
     ///     Dictionary of watched entities that use the <see cref="Locomotion" /> behaviour (which is used by both
-    ///     <see cref="SwimBehaviour" /> and <see cref="WalkBehaviour" />).
+    ///     <see cref="SwimBehaviour" /> and its subclass <see cref="WalkBehaviour" />).
     /// </summary>
     private readonly Dictionary<NitroxId, SwimBehaviour> locomotionEntities = [];
 
@@ -133,6 +134,10 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
         if (entityObject.TryGetComponent(out SwimBehaviour swimBehaviour) && swimBehaviour.enabled)
         {
             locomotionEntities[nitroxId] = swimBehaviour;
+            if (TryCreateLocomotionUpdate(nitroxId, entityObject, out LocomotionUpdate initialUpdate))
+            {
+                locomotionUpdatesById[nitroxId] = initialUpdate;
+            }
         }
         else
         {
@@ -207,7 +212,10 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
 
     public void RegisterLocomotionChange(NitroxId entityId, GameObject gameObject, Vector3 targetPos, Vector3 targetDir, float velocity)
     {
-        locomotionUpdatesById[entityId] = new(entityId, gameObject.transform.position.ToDto(), gameObject.transform.rotation.ToDto(), targetPos.ToDto(), targetDir.ToDto(), velocity);
+        if (locomotionEntities.ContainsKey(entityId))
+        {
+            locomotionUpdatesById[entityId] = new(entityId, gameObject.transform.position.ToDto(), gameObject.transform.rotation.ToDto(), targetPos.ToDto(), targetDir.ToDto(), velocity);
+        }
     }
 
     public void RemoveEntityMovementControl(GameObject gameObject, NitroxId entityId)
@@ -232,11 +240,18 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
         Transform entityTransform = gameObject.transform;
         EntityTransformUpdate entityTransformUpdate = null;
 
-        if (locomotionEntities.ContainsKey(entityId) && gameObject.TryGetComponent(out SplineFollowing splineFollowing))
+        if (locomotionEntities.ContainsKey(entityId))
         {
             // Clean up in case there remains an update that wasn't sent yet
             locomotionUpdatesById.Remove(entityId);
-            entityTransformUpdate = new LocomotionUpdate(entityId, entityTransform.position.ToDto(), entityTransform.rotation.ToDto(), splineFollowing.targetPosition.ToDto(), splineFollowing.targetDirection.ToDto(), splineFollowing.medianSpeed);
+            if (TryCreateLocomotionUpdate(entityId, gameObject, out LocomotionUpdate locomotionUpdate))
+            {
+                entityTransformUpdate = locomotionUpdate;
+            }
+            else
+            {
+                entityTransformUpdate = new RawTransformUpdate(entityId, entityTransform.position.ToDto(), entityTransform.rotation.ToDto());
+            }
         }
         else if (regularEntities.ContainsKey(entityId))
         {
@@ -250,5 +265,24 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
 
         // locally drop simulation
         simulationOwnership.DropSimulationFrom(entityId);
+    }
+
+    private static bool TryCreateLocomotionUpdate(NitroxId entityId, GameObject gameObject, out LocomotionUpdate locomotionUpdate)
+    {
+        Transform entityTransform = gameObject.transform;
+        // Check for splineFollowing.enabled because walking creatures disable it; check driving to avoid stale targets when idle
+        if (gameObject.TryGetComponent(out SplineFollowing splineFollowing) && splineFollowing.enabled && splineFollowing.driving)
+        {
+            locomotionUpdate = new LocomotionUpdate(entityId, entityTransform.position.ToDto(), entityTransform.rotation.ToDto(), splineFollowing.targetPosition.ToDto(), splineFollowing.targetDirection.ToDto(), splineFollowing.medianSpeed);
+            return true;
+        }
+        if (gameObject.TryGetComponent(out OnSurfaceMovement onSurfaceMovement) && onSurfaceMovement.enabled && onSurfaceMovement.driving)
+        {
+            locomotionUpdate = new LocomotionUpdate(entityId, entityTransform.position.ToDto(), entityTransform.rotation.ToDto(), onSurfaceMovement.targetPosition.ToDto(), NitroxVector3.Zero, onSurfaceMovement.currentVelocity);
+            return true;
+        }
+
+        locomotionUpdate = null;
+        return false;
     }
 }
