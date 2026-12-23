@@ -8,11 +8,11 @@ namespace Nitrox.Model.Configuration.Validators;
 ///     Validates the value is a rooted path.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]
-public class RootedPathAttribute : ValidationAttribute
+public sealed class RootedPathAttribute : ValidationAttribute
 {
     public RootedPathAttribute()
     {
-        ErrorMessage = "not a rooted path.";
+        ErrorMessage = "Variable '{0}' is not a rooted path.";
     }
 
     public override bool IsValid(object value)

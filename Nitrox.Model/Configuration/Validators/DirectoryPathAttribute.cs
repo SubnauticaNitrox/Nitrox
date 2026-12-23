@@ -8,11 +8,11 @@ namespace Nitrox.Model.Configuration.Validators;
 ///     Validates the value is a valid and accessible directory.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]
-public class DirectoryPathAttribute : ValidationAttribute
+public sealed class DirectoryPathAttribute : ValidationAttribute
 {
     public DirectoryPathAttribute()
     {
-        ErrorMessage = "not a valid or accessible directory.";
+        ErrorMessage = "Variable '{0}' is not a valid or accessible directory.";
     }
 
     public override bool IsValid(object value)

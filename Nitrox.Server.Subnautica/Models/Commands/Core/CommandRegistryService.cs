@@ -211,26 +211,26 @@ internal sealed class CommandRegistryService(IEnumerable<CommandHandlerEntry> di
                                                     List<object> defaultValues = [];
                                                     for (int i = h.Parameters.Length - 1; i >= 0; i--)
                                                     {
-                                                        ParameterInfo current = h.Parameters[i];
+                                                        ParameterInfo current = h.Parameters[i].Info;
                                                         if (current.IsOptional)
                                                         {
                                                             defaultValues.Insert(0, current.DefaultValue);
-                                                            result.Add(new CommandHandlerEntry(h, h.Parameters.Take(i).ToArray(), [..defaultValues]));
+                                                            result.Add(new CommandHandlerEntry(h, h.Parameters.Take(i).Select(p => p.Info).ToArray(), [..defaultValues]));
                                                         }
                                                     }
                                                     return result;
                                                 })
                                                 .OrderByDescending(h => h.Parameters.Length)
-                                                .ThenBy(h => h.ParameterTypes.Length == 0
+                                                .ThenBy(h => h.Parameters.Length == 0
                                                             ? 0
-                                                            : h.ParameterTypes.Max(t =>
+                                                            : h.Parameters.Select(p => p.Type).Max(t =>
                                                             {
                                                                 // More specific handler parameters should be prioritized over generalizing handlers (i.e. try handlers in this order: bool -> int -> float -> Player -> object -> string).
                                                                 int index = specificToGeneralizingTypeOrder.GetIndex(t);
                                                                 // String is a catch-all type and comes last. This is because command input is string-based. Anything assignable to object but not string comes before string.
                                                                 return index == -1 ? specificToGeneralizingTypeOrder.GetIndex(typeof(object)) : index;
                                                             }))
-                                                .ThenBy(h => h.ParameterTypes.Any(o => o == typeof(object)) ? 1 : 0))
+                                                .ThenBy(h => h.Parameters.Select(p => p.Type).Any(o => o == typeof(object)) ? 1 : 0))
         {
             RegisterHandler(handler);
         }
