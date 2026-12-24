@@ -39,6 +39,8 @@ public sealed class NtpSyncer
             logger = optionalLogger;
         }
         DisposeCallback = finishCallback;
+        // A new sequence must be able to complete again, which also disposes its client
+        IsComplete = false;
 
         ntp = new(TreatPacket);
 
