@@ -28,6 +28,7 @@ internal sealed class SaveService(Func<WorldService> worldServiceProvider, ISave
         switch (action.Type)
         {
             case ServiceActionType.SAVE:
+                Stopwatch sw = Stopwatch.StartNew();
                 string savePath = startOptions.Value.GetServerSavePath();
                 if (!await worldServiceProvider().SaveAsync(savePath, stoppingToken))
                 {
@@ -35,7 +36,13 @@ internal sealed class SaveService(Func<WorldService> worldServiceProvider, ISave
                 }
                 await saveStateTrigger.InvokeAsync(new ISaveState.Args(savePath));
                 ExecutePostSaveCommand();
+                sw.Stop();
+                logger.ZLogInformation($"Saving took {sw.Elapsed.TotalSeconds:F3} seconds");
+
+                sw.Restart();
                 BackUp(savePath);
+                sw.Stop();
+                logger.ZLogInformation($"Save backup took {sw.Elapsed.TotalSeconds:F3} seconds");
                 break;
         }
     }
@@ -96,7 +103,6 @@ internal sealed class SaveService(Func<WorldService> worldServiceProvider, ISave
 
             FileSystem.Instance.ZipFilesInDirectory(tempOutDir, newZipFile);
             Directory.Delete(tempOutDir, true);
-            logger.ZLogInformation($"World backed up");
 
             // Prune old backups
             FileInfo[] backups = Directory.EnumerateFiles(backupDir)
