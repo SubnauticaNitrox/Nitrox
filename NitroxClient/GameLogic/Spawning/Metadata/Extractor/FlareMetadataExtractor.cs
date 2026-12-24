@@ -10,8 +10,8 @@ public class FlareMetadataExtractor : EntityMetadataExtractor<Flare, FlareMetada
         // If the flare is thrown, set its activation time
         if (flare.flareActiveState && Items.PickingUpObject != flare.gameObject)
         {
-            return new(flare.energyLeft, flare.hasBeenThrown, flare.flareActivateTime);
+            return new(flare.energyLeft, flare.hasBeenThrown, flare.flareActivateTime, Resolve<TimeManager>().RealTimeElapsed);
         }
-        return new(flare.energyLeft, flare.hasBeenThrown, null);
+        return new(flare.energyLeft, flare.hasBeenThrown, null, null);
     }
 }
