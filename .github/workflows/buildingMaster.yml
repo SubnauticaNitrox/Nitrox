@@ -5,35 +5,68 @@ on:
       - master
 
 jobs:
-  setup:
-    if: github.repository_owner == 'SubnauticaNitrox'
-    runs-on: [self-hosted, linux]
-    steps:
-    - name: Checking out repository
-      uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-
   build:
-    needs: setup
-    runs-on: [self-hosted, linux]
+    if: github.repository_owner == 'SubnauticaNitrox'
     strategy:
       matrix:
         configuration: [Debug, Release]
         runtime: [win-x64, win-arm64, linux-x64, linux-arm64, osx-x64, osx-arm64]
+    runs-on: macos-latest
+    env:
+      NITROX_GAME_MANAGED_DIR: ${{ github.workspace }}/external/SubnauticaApiSurface/output
+      NITROX_GAME_VERSION_FILE: ${{ github.workspace }}/external/SubnauticaApiSurface/output/version.txt
     steps:
+    - name: Checkout repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Checkout SubnauticaApiSurface
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: SubnauticaNitrox/SubnauticaApiSurface
+        token: ${{ secrets.SNAPI_ACCESS_TOKEN }}
+        path: external/SubnauticaApiSurface
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        dotnet-version: '11.0.x'
+
     - name: Build
       run: dotnet build Nitrox.Launcher/Nitrox.Launcher.csproj -c ${{ matrix.configuration }} -r ${{ matrix.runtime }}
 
   test:
     needs: build
-    runs-on: [self-hosted, linux]
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      NITROX_GAME_MANAGED_DIR: ${{ github.workspace }}/external/SubnauticaApiSurface/output
+      NITROX_GAME_VERSION_FILE: ${{ github.workspace }}/external/SubnauticaApiSurface/output/version.txt
     steps:
+    - name: Checkout repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Checkout SubnauticaApiSurface
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: SubnauticaNitrox/SubnauticaApiSurface
+        token: ${{ secrets.SNAPI_ACCESS_TOKEN }}
+        path: external/SubnauticaApiSurface
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        dotnet-version: '11.0.x'
+
     - name: Run Tests
       continue-on-error: true
-      run: dotnet test Nitrox.Test/Nitrox.Test.csproj --logger trx --results-directory "test_results"
+      run: dotnet test Nitrox.Test/Nitrox.Test.csproj --logger "trx;LogFileName=${{ matrix.os }}.trx" --results-directory "test_results"
 
     - name: Upload Test Results
-      uses: EnricoMi/publish-unit-test-result-action/linux@c950f6fb443cb5af20a377fd0dfaa78838901040 # v2.23.0
-      if: (!cancelled())
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: ${{ !cancelled() }}
       with:
-        files: |
-          test_results/*.trx
+        name: Test Results (${{ matrix.os }})
+        path: test_results/${{ matrix.os }}.trx
+        if-no-files-found: ignore

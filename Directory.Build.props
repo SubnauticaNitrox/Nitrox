@@ -19,6 +19,8 @@
         <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904;DIMA001;nullable</WarningsNotAsErrors>
         <!-- Disable CET because not everyone running Nitrox uses an up-to-date Windows. See for more info: https://github.com/SubnauticaNitrox/Nitrox/issues/2637 -->
         <CETCompat Condition="'$(_IsWindowsTarget)' == 'true'">false</CETCompat>
+        <ContinuousIntegrationBuild Condition="'$(_IsCI)' == 'true'">true</ContinuousIntegrationBuild>
+        <DefineConstants Condition="'$(_IsCI)' == 'true'">$(DefineConstants);CI</DefineConstants>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(_IsRelease)' == 'true'">
@@ -37,8 +39,6 @@
         <NitroxLibrary>false</NitroxLibrary>
         <NitroxExecutable>false</NitroxExecutable>
         <UnityModLibrary>false</UnityModLibrary>
-        <GameName>Subnautica</GameName>
-        <GameMinimumVersion>82304</GameMinimumVersion>
     </PropertyGroup>
 
     <PropertyGroup Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($(MSBuildProjectName), '^Nitrox.*$'))">
