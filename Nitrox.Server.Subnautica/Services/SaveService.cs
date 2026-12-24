@@ -28,6 +28,7 @@ internal sealed class SaveService(Func<WorldService> worldServiceProvider, ISave
         switch (action.Type)
         {
             case ServiceActionType.SAVE:
+                long start = Stopwatch.GetTimestamp();
                 string savePath = startOptions.Value.GetServerSavePath();
                 if (!await worldServiceProvider().SaveAsync(savePath, stoppingToken))
                 {
@@ -35,7 +36,13 @@ internal sealed class SaveService(Func<WorldService> worldServiceProvider, ISave
                 }
                 await saveStateTrigger.InvokeAsync(new ISaveState.Args(savePath));
                 ExecutePostSaveCommand();
-                BackUp(savePath);
+                logger.ZLogInformation($"Saving took {Stopwatch.GetElapsedTime(start).TotalSeconds:F3} seconds");
+
+                start = Stopwatch.GetTimestamp();
+                if (BackUp(savePath))
+                {
+                    logger.ZLogInformation($"Save backup took {Stopwatch.GetElapsedTime(start).TotalSeconds:F3} seconds");
+                }
                 break;
         }
     }
@@ -69,12 +76,12 @@ internal sealed class SaveService(Func<WorldService> worldServiceProvider, ISave
         }
     }
 
-    private void BackUp(string saveDir)
+    private bool BackUp(string saveDir)
     {
         if (options.Value.MaxBackups < 1)
         {
             logger.ZLogInformation($"No backup was made (\"{nameof(options.Value.MaxBackups)}\" is equal to 0)");
-            return;
+            return false;
         }
         string backupDir = startOptions.Value.GetServerSaveBackupsPath();
         string tempOutDir = Path.Combine(backupDir, $"Backup - {DateTime.Now.ToString(PersistanceConstants.BACKUP_DATE_TIME_FORMAT)}");
@@ -96,7 +103,6 @@ internal sealed class SaveService(Func<WorldService> worldServiceProvider, ISave
 
             FileSystem.Instance.ZipFilesInDirectory(tempOutDir, newZipFile);
             Directory.Delete(tempOutDir, true);
-            logger.ZLogInformation($"World backed up");
 
             // Prune old backups
             FileInfo[] backups = Directory.EnumerateFiles(backupDir)
@@ -112,6 +118,7 @@ internal sealed class SaveService(Func<WorldService> worldServiceProvider, ISave
                     backups[i].Delete();
                 }
             }
+            return true;
         }
         catch (Exception ex)
         {
@@ -121,6 +128,7 @@ internal sealed class SaveService(Func<WorldService> worldServiceProvider, ISave
                 Directory.Delete(tempOutDir, true); // Delete the outZip folder that is sometimes left
             }
         }
+        return false;
     }
 
     async Task IEvent<IHibernate.SleepArgs>.OnEventAsync(IHibernate.SleepArgs args) => await QueueSaveAsync(CancellationToken.None);

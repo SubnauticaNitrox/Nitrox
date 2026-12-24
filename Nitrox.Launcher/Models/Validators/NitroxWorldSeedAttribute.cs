@@ -8,7 +8,7 @@ public sealed partial class NitroxWorldSeedAttribute : TypedValidationAttribute<
     [GeneratedRegex(@"^[a-zA-Z0-9]{0,30}$")]
     private static partial Regex NitroxWorldSeedRegex { get; }
 
-    protected override ValidationResult IsValid(string value, ValidationContext context)
+    protected override ValidationResult? IsValid(string value, ValidationContext context)
     {
         if (string.IsNullOrEmpty(value) || NitroxWorldSeedRegex.IsMatch(value))
         {

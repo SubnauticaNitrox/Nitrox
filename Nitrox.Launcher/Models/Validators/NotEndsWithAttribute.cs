@@ -8,7 +8,7 @@ namespace Nitrox.Launcher.Models.Validators;
 /// </summary>
 public sealed class NotEndsWithAttribute(string text, StringComparison comparison = StringComparison.OrdinalIgnoreCase) : TypedValidationAttribute<string>
 {
-    protected override ValidationResult IsValid(string value, ValidationContext context)
+    protected override ValidationResult? IsValid(string? value, ValidationContext context)
     {
         if (value == null)
         {

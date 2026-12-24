@@ -5,12 +5,8 @@ namespace Nitrox.Launcher.Models.Validators;
 
 /// <summary>Validates a Nitrox save name.</summary>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]
-public class SaveNameAttribute : DataTypeAttribute
+public class SaveNameAttribute() : DataTypeAttribute(DataType.Text)
 {
-    public SaveNameAttribute() : base(DataType.Text)
-    {
-    }
-
     public override bool IsValid(object value)
     {
         if (value is not string str)

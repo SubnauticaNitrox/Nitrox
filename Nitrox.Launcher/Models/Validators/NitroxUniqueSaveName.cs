@@ -21,7 +21,7 @@ public sealed class NitroxUniqueSaveName : TypedValidationAttribute<string>
         OriginalValuePropertyName = originalValuePropertyName;
     }
 
-    protected override ValidationResult IsValid(string value, ValidationContext context)
+    protected override ValidationResult? IsValid(string value, ValidationContext context)
     {
         static bool SaveFolderExists(string folderName, bool matchExact, string savesFolderDir)
         {

@@ -13,7 +13,6 @@ namespace Nitrox.Model.Serialization;
 
 public static class NitroxConfig
 {
-    private static readonly char[] newlineChars = Environment.NewLine.ToCharArray();
     private static readonly LockObject locker = new();
 
     public static IDictionary<string, string> Parse(Stream stream)
@@ -251,7 +250,7 @@ public static class NitroxConfig
     {
         stream.Write(member.Name);
         stream.Write('=');
-        stream.WriteLine(Convert.ToString(value, CultureInfo.InvariantCulture));
+        stream.WriteLine(Convert.ToString(value, CultureInfo.InvariantCulture)?.EncodeNewLines());
     }
 
     private static void WritePropertyDescription(MemberInfo member, StreamWriter stream)
@@ -259,7 +258,7 @@ public static class NitroxConfig
         PropertyDescriptionAttribute attribute = member.GetCustomAttribute<PropertyDescriptionAttribute>();
         if (attribute != null)
         {
-            foreach (string line in attribute.Description.Split(newlineChars))
+            foreach (string line in attribute.Description.SplitOnNewLines())
             {
                 stream.Write("# ");
                 stream.WriteLine(line);

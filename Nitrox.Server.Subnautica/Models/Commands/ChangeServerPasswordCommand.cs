@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using Nitrox.Model.Configuration.Validators;
 using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Server.Subnautica.Models.Commands.Core;
 
@@ -11,7 +12,7 @@ internal sealed class ChangeServerPasswordCommand(ILogger<ChangeServerPasswordCo
     private readonly ILogger<ChangeServerPasswordCommand> logger = logger;
 
     [Description("Changes server password. Clears if without argument")]
-    public async Task Execute(ICommandContext context, [Description("The new server password")] string newPassword) => await SetPasswordAsync(context, newPassword);
+    public async Task Execute(ICommandContext context, [Description("The new server password")] [SingleLine] string newPassword) => await SetPasswordAsync(context, newPassword);
 
     [Description("Clears server password")]
     public async Task Execute(ICommandContext context) => await SetPasswordAsync(context, "");

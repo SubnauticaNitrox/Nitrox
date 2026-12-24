@@ -165,7 +165,6 @@ internal class WorldService : IHostedService
             Serializer.Serialize(Path.Combine(saveDir, $"GlobalRootData{FileEnding}"), persistedData.GlobalRootData);
             Serializer.Serialize(Path.Combine(saveDir, $"EntityData{FileEnding}"), persistedData.EntityData);
 
-            logger.ZLogInformation($"World state saved");
             return true;
         }
         catch (Exception ex)

@@ -10,7 +10,7 @@ namespace Nitrox.Launcher.Models.Validators;
 /// </summary>
 public sealed class BackupAttribute : TypedValidationAttribute<BackupItem>
 {
-    protected override ValidationResult IsValid(BackupItem value, ValidationContext context)
+    protected override ValidationResult? IsValid(BackupItem? value, ValidationContext context)
     {
         if (value == null)
         {
