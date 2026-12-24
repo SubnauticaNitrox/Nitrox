@@ -50,7 +50,7 @@ internal sealed class HelpCommand(Func<CommandRegistryService> registryProvider)
         }
     }
 
-    private async ValueTask<bool> TryShowHelpForCommandAsync(ICommandContext context, [SingleLine] string commandName)
+    private async ValueTask<bool> TryShowHelpForCommandAsync(ICommandContext context, string commandName)
     {
         if (!registryProvider().TryGetHandlersByCommandName(context, commandName, out List<CommandHandlerEntry> handlers))
         {

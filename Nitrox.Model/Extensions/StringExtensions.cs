@@ -53,7 +53,7 @@ public static class StringExtensions
 
         public int ToMd5HashedInt32() => BitConverter.ToInt32(self.ToMd5Hash(), 0);
 
-        public string? EncodeNewLines() => self.Replace("\r", "\\r").Replace("\n", "\\n");
+        public string EncodeNewLines() => self.Replace("\r", "\\r").Replace("\n", "\\n");
 
         /// <summary>
         ///     True if string contains carriage-return or newline feed characters.
