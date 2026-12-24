@@ -12,12 +12,12 @@ namespace Nitrox.Server.Subnautica.Models.Commands.Core;
 /// </summary>
 internal sealed class CommandRegistryService(IEnumerable<CommandHandlerEntry> diHandlers, IEnumerable<IArgConverter> argConverters, ILogger<CommandRegistryService> logger) : IHostedService
 {
-    private readonly CommandHandlerEntry[] commandHandlers = [..diHandlers];
-    private readonly IArgConverter[] argConverters = [..argConverters];
-    private readonly ILogger<CommandRegistryService> logger = logger;
-
     private static readonly Type[] specificToGeneralizingTypeOrder =
         [typeof(bool), typeof(char), typeof(sbyte), typeof(byte), typeof(short), typeof(ushort), typeof(int), typeof(uint), typeof(long), typeof(ulong), typeof(float), typeof(double), typeof(object), typeof(string)];
+
+    private readonly IArgConverter[] argConverters = [.. argConverters];
+    private readonly CommandHandlerEntry[] commandHandlers = [.. diHandlers];
+    private readonly ILogger<CommandRegistryService> logger = logger;
 
     /// <summary>
     ///     Lookup for command name -> list of known handlers. Each with different arg types or count.
@@ -166,41 +166,6 @@ internal sealed class CommandRegistryService(IEnumerable<CommandHandlerEntry> di
         return null;
     }
 
-    private void RegisterHandler(CommandHandlerEntry handler)
-    {
-        logger.LogCommandHandlerAdded(handler);
-
-        string ownerName = handler.Name;
-        if (!HandlerLookup.TryGetValue(ownerName, out List<CommandHandlerEntry> handlers))
-        {
-            HandlerLookup[ownerName] = handlers = [];
-            foreach (string ownerAlias in handler.Aliases)
-            {
-                if (HandlerLookup.TryGetValue(ownerAlias, out List<CommandHandlerEntry> existingHandlers))
-                {
-                    if (existingHandlers.Count < 1)
-                    {
-                        throw new Exception($"Alias {ownerAlias} from {handler.Owner.GetType().FullName} conflicts with its own name");
-                    }
-                    throw new Exception($"Alias {ownerAlias} from {handler.Owner.GetType().FullName} conflicts with {existingHandlers.First().Owner.GetType().FullName}");
-                }
-                HandlerLookup[ownerAlias] = handlers;
-            }
-        }
-
-        if (handlers.Count > 0)
-        {
-            CommandHandlerEntry otherHandler = handlers.First();
-            if (otherHandler.Owner != handler.Owner)
-            {
-                throw new Exception($"Handler {otherHandler.Name} on type {otherHandler.Owner.GetType().FullName} conflicts with command name {handler.Owner.GetType().FullName}");
-            }
-        }
-        handlers.Add(handler);
-    }
-
-    private record ArgConverterInfo(IArgConverter Converter, Type From, Type To);
-
     public Task StartAsync(CancellationToken cancellationToken)
     {
         foreach (CommandHandlerEntry handler in commandHandlers
@@ -215,7 +180,7 @@ internal sealed class CommandRegistryService(IEnumerable<CommandHandlerEntry> di
                                                         if (current.IsOptional)
                                                         {
                                                             defaultValues.Insert(0, current.DefaultValue);
-                                                            result.Add(new CommandHandlerEntry(h, h.Parameters.Take(i).Select(p => p.Info).ToArray(), [..defaultValues]));
+                                                            result.Add(new CommandHandlerEntry(h, h.Parameters.Take(i).Select(p => p.Info).ToArray(), [.. defaultValues]));
                                                         }
                                                     }
                                                     return result;
@@ -264,4 +229,39 @@ internal sealed class CommandRegistryService(IEnumerable<CommandHandlerEntry> di
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private void RegisterHandler(CommandHandlerEntry handler)
+    {
+        logger.LogCommandHandlerAdded(handler);
+
+        string ownerName = handler.Name;
+        if (!HandlerLookup.TryGetValue(ownerName, out List<CommandHandlerEntry> handlers))
+        {
+            HandlerLookup[ownerName] = handlers = [];
+            foreach (string ownerAlias in handler.Aliases)
+            {
+                if (HandlerLookup.TryGetValue(ownerAlias, out List<CommandHandlerEntry> existingHandlers))
+                {
+                    if (existingHandlers.Count < 1)
+                    {
+                        throw new Exception($"Alias {ownerAlias} from {handler.Owner.GetType().FullName} conflicts with its own name");
+                    }
+                    throw new Exception($"Alias {ownerAlias} from {handler.Owner.GetType().FullName} conflicts with {existingHandlers.First().Owner.GetType().FullName}");
+                }
+                HandlerLookup[ownerAlias] = handlers;
+            }
+        }
+
+        if (handlers.Count > 0)
+        {
+            CommandHandlerEntry otherHandler = handlers.First();
+            if (otherHandler.Owner != handler.Owner)
+            {
+                throw new Exception($"Handler {otherHandler.Name} on type {otherHandler.Owner.GetType().FullName} conflicts with command name {handler.Owner.GetType().FullName}");
+            }
+        }
+        handlers.Add(handler);
+    }
+
+    private record ArgConverterInfo(IArgConverter Converter, Type From, Type To);
 }

@@ -14,6 +14,23 @@ internal sealed record CommandHandlerEntry
     private readonly object[] defaultValues = [];
     private readonly MethodInvoker execute;
 
+    [field: AllowNull]
+    [field: MaybeNull]
+    private Type OwnerType => field ??= Owner.GetType();
+
+    public object Owner { get; }
+    public string Name { get; } = "";
+    private MethodInfo ExecuteMethod { get; }
+    public HandlerParameter[] Parameters { get; } = [];
+    public string[] Aliases { get; init; } = [];
+    public string Description { get; init; } = "";
+
+    /// <inheritdoc cref="RequiresOrigin.AcceptedOrigin" />
+    public CommandOrigin AcceptedOrigin { get; init; }
+
+    /// <inheritdoc cref="RequiresPermissionAttribute.MinimumPermission" />
+    public Perms MinimumPermissions { get; init; }
+
     public CommandHandlerEntry(ICommandHandlerBase owner, Type? handlerType)
     {
         Owner = owner;
@@ -43,8 +60,7 @@ internal sealed record CommandHandlerEntry
         RuntimeHelpers.PrepareMethod(executeMethod.MethodHandle);
     }
 
-    public CommandHandlerEntry(CommandHandlerEntry derivedHandler, ParameterInfo[] parameters,
-        ReadOnlySpan<object> defaultValues)
+    public CommandHandlerEntry(CommandHandlerEntry derivedHandler, ParameterInfo[] parameters, ReadOnlySpan<object> defaultValues)
     {
         Owner = derivedHandler.Owner;
         Name = derivedHandler.Name;
@@ -59,24 +75,6 @@ internal sealed record CommandHandlerEntry
         execute = derivedHandler.execute;
     }
 
-    public object Owner { get; }
-
-    [field: AllowNull]
-    [field: MaybeNull]
-    private Type OwnerType => field ??= Owner.GetType();
-
-    public string Name { get; } = "";
-    private MethodInfo ExecuteMethod { get; }
-    public HandlerParameter[] Parameters { get; } = [];
-    public string[] Aliases { get; init; } = [];
-    public string Description { get; init; } = "";
-
-    /// <inheritdoc cref="RequiresOrigin.AcceptedOrigin" />
-    public CommandOrigin AcceptedOrigin { get; init; }
-
-    /// <inheritdoc cref="RequiresPermissionAttribute.MinimumPermission" />
-    public Perms MinimumPermissions { get; init; }
-
     public Task InvokeAsync(params Span<object> args)
     {
         ValidateArguments(args);
@@ -86,8 +84,6 @@ internal sealed record CommandHandlerEntry
         }
         return (Task)execute.Invoke(Owner, args)!;
     }
-
-    public override string ToString() => ToDisplayString(true);
 
     public string ToDisplayString(bool includeNames)
     {
@@ -102,8 +98,7 @@ internal sealed record CommandHandlerEntry
             nameText = $"{Name}{nameText} ";
         }
 
-        return
-            $"{nameText}{GetParametersInfo(Parameters.Select(p => p.Info).ToArray())}{(Description != "" ? $"- {Description}" : "")}";
+        return $"{nameText}{GetParametersInfo(Parameters.Select(p => p.Info).ToArray())}{(Description != "" ? $"- {Description}" : "")}";
 
         static string GetParametersInfo(params ParameterInfo[] parms)
         {
@@ -157,23 +152,7 @@ internal sealed record CommandHandlerEntry
         }
     }
 
-    private static string GetName(object owner)
-    {
-        string name = owner.GetType().Name;
-        int lastIndexOf = name.LastIndexOf("Command", StringComparison.Ordinal);
-        if (lastIndexOf == -1)
-        {
-            throw new ArgumentOutOfRangeException(nameof(owner), @"Expected command type name to end with ""Command""");
-        }
-        return name[.. lastIndexOf].ToLowerInvariant();
-    }
-
-    /// <summary>
-    ///     Gets an attribute from the command handler. Uses parent attribute from type definition if attribute
-    ///     doesn't exist on the handler.
-    /// </summary>
-    private TAttr? GetCommandAttribute<TAttr>() where TAttr : Attribute =>
-        ExecuteMethod.GetCustomAttribute<TAttr>() ?? OwnerType.GetCustomAttribute<TAttr>();
+    public override string ToString() => ToDisplayString(true);
 
     /// <summary>
     ///     Validates the arguments against the parameters of this handler.
@@ -200,17 +179,34 @@ internal sealed record CommandHandlerEntry
         }
     }
 
+    private static string GetName(object owner)
+    {
+        string name = owner.GetType().Name;
+        int lastIndexOf = name.LastIndexOf("Command", StringComparison.Ordinal);
+        if (lastIndexOf == -1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(owner), @"Expected command type name to end with ""Command""");
+        }
+        return name[.. lastIndexOf].ToLowerInvariant();
+    }
+
+    /// <summary>
+    ///     Gets an attribute from the command handler. Uses parent attribute from type definition if attribute
+    ///     doesn't exist on the handler.
+    /// </summary>
+    private TAttr? GetCommandAttribute<TAttr>() where TAttr : Attribute => ExecuteMethod.GetCustomAttribute<TAttr>() ?? OwnerType.GetCustomAttribute<TAttr>();
+
     public record HandlerParameter
     {
+        public ParameterInfo Info { get; init; }
+        public Type Type { get; init; }
+        public Attribute[] Attributes { get; init; }
+
         public HandlerParameter(ParameterInfo info)
         {
             Info = info;
             Type = info.ParameterType;
             Attributes = info.GetCustomAttributes().ToArray();
         }
-
-        public ParameterInfo Info { get; init; }
-        public Type Type { get; init; }
-        public Attribute[] Attributes { get; init; }
     }
 }
