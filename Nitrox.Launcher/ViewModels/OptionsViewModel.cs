@@ -1,9 +1,10 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Collections;
 using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -15,17 +16,13 @@ using Nitrox.Launcher.Models.Utils;
 using Nitrox.Launcher.ViewModels.Abstract;
 using Nitrox.Model.Core;
 using Nitrox.Model.Helper;
-using Nitrox.Model.Platforms.Discovery;
 using Nitrox.Model.Platforms.Discovery.Models;
 using Nitrox.Model.Platforms.OS.Shared;
 
 namespace Nitrox.Launcher.ViewModels;
 
-internal partial class OptionsViewModel(IKeyValueStore keyValueStore, StorageService storageService) : RoutableViewModelBase
+internal partial class OptionsViewModel(GameInstallationService gameInstallationService, IKeyValueStore keyValueStore, StorageService storageService, DialogService dialogService) : RoutableViewModelBase
 {
-    private readonly IKeyValueStore keyValueStore = keyValueStore;
-    private readonly StorageService storageService = storageService;
-
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SetArgumentsCommand))]
     public partial string LaunchArgs { get; set; }
@@ -44,6 +41,9 @@ internal partial class OptionsViewModel(IKeyValueStore keyValueStore, StorageSer
 
     [ObservableProperty]
     public partial KnownGame SelectedGame { get; set; }
+
+    [ObservableProperty]
+    public partial AvaloniaList<KnownGame> KnownGames { get; set; }
 
     [ObservableProperty]
     public partial bool ShowResetArgsBtn { get; set; }
@@ -68,7 +68,8 @@ internal partial class OptionsViewModel(IKeyValueStore keyValueStore, StorageSer
 
     internal override async Task ViewContentLoadAsync(CancellationToken cancellationToken = default)
     {
-        SelectedGame = new() { PathToGame = NitroxUser.GamePath, Platform = NitroxUser.GamePlatform?.Platform ?? Platform.NONE };
+        SelectedGame = gameInstallationService.SelectedGame;
+        KnownGames = gameInstallationService.InstalledGames;
         LaunchArgs = keyValueStore.GetLaunchArguments(GameInfo.Subnautica, DefaultLaunchArg);
         ProgramDataPath = NitroxDirectory.ConfigPath;
         ScreenshotsPath = NitroxDirectory.ScreenshotsPath;
@@ -79,59 +80,96 @@ internal partial class OptionsViewModel(IKeyValueStore keyValueStore, StorageSer
         UseBigPictureMode = keyValueStore.GetUseBigPictureMode();
         IsDiscordEnabled = keyValueStore.GetIsDiscordEnabled();
         IsInReleaseMode = NitroxEnvironment.IsReleaseMode;
-        await Task.Run(() => SetTargetedSubnauticaPath(SelectedGame.PathToGame), cancellationToken).ContinueWithHandleError(ex => LauncherNotifier.Error(ex.Message));
     }
 
-    private static void SetTargetedSubnauticaPath(string path)
+    [RelayCommand]
+    private async Task AddGameInstallation() // private static void SetTargetedSubnauticaPath(string path)
     {
-        if (!Directory.Exists(path))
+        string selectedDirectory = await storageService.OpenFolderPickerAsync("Select Subnautica installation directory", SelectedGame.PathToGame);
+        if (string.IsNullOrWhiteSpace(selectedDirectory))
         {
             return;
         }
 
-        PirateDetection.TriggerOnDirectory(path);
+        if (selectedDirectory.Equals(SelectedGame.PathToGame, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
 
-        if (!FileSystem.Instance.IsWritable(path))
+        string? errorMessage = null;
+        bool added = await Task.Run(() => gameInstallationService.AddGameInstallation(GameInfo.Subnautica, selectedDirectory, out errorMessage));
+        if (!added)
+        {
+            if (!string.IsNullOrWhiteSpace(errorMessage))
+            {
+                LauncherNotifier.Error(errorMessage);
+            }
+            return;
+        }
+
+        PirateDetection.TriggerOnDirectory(selectedDirectory);
+
+        if (!FileSystem.Instance.IsWritable(selectedDirectory))
         {
             // Targeted game directory needs to be writable (Nitrox patches files into it)
-            if (!FileSystem.Instance.SetFullAccessToCurrentUser(path))
+            if (!FileSystem.Instance.SetFullAccessToCurrentUser(selectedDirectory))
             {
                 LauncherNotifier.Error(
                     RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
                         ? "Restart Nitrox Launcher as admin to allow Nitrox to change permissions as needed. This is only needed once."
-                        : $"Unable to set permissions on the directories at '{path}'. Please grant read and write permissions so Nitrox can work properly."
+                        : $"Unable to set permissions on the directories at '{selectedDirectory}'. Please grant read and write permissions so Nitrox can work properly."
                 );
 
                 return;
             }
         }
 
-        // Save game path as preferred for future sessions.
-        NitroxUser.PreferredGamePath = path;
-        NitroxUser.SetGamePathAndPlatform(path, null);
+        SelectedGame = gameInstallationService.SelectedGame;
+        LauncherNotifier.Success("Added game installation");
     }
 
     [RelayCommand]
-    private async Task SetGamePath()
+    private void SetSelectedGame(KnownGame game)
     {
-        string selectedDirectory = await storageService.OpenFolderPickerAsync("Select Subnautica installation directory", SelectedGame.PathToGame);
-        if (selectedDirectory == "")
+        gameInstallationService.SelectGameInstallation(GameInfo.Subnautica, game);
+        SelectedGame = gameInstallationService.SelectedGame;
+    }
+
+    [RelayCommand]
+    private async Task RemoveGameInstallation(KnownGame game)
+    {
+        if (game == null || string.IsNullOrWhiteSpace(game.PathToGame))
         {
             return;
         }
 
-        if (!GameInstallationHelper.HasGameExecutable(selectedDirectory, GameInfo.Subnautica))
+        DialogBoxViewModel confirmResult = await dialogService.ShowAsync<DialogBoxViewModel>(model =>
         {
-            LauncherNotifier.Error("Invalid subnautica directory");
+            model.Title = $"Are you sure you want to remove the game installation '{game.PathToGame}'?";
+            model.Description = "This will remove the installation from the launcher cache and it will no longer appear in the installation list unless it is added again.";
+            model.ButtonOptions = ButtonOptions.YesNo;
+        });
+
+        if (!confirmResult)
+        {
             return;
         }
 
-        if (!selectedDirectory.Equals(SelectedGame.PathToGame, StringComparison.OrdinalIgnoreCase))
+        if (!gameInstallationService.RemoveGameInstallation(GameInfo.Subnautica, game))
         {
-            await Task.Run(() => SetTargetedSubnauticaPath(selectedDirectory));
-            SelectedGame = new() { PathToGame = NitroxUser.GamePath, Platform = NitroxUser.GamePlatform?.Platform ?? Platform.NONE };
-            LauncherNotifier.Success("Applied changes");
+            LauncherNotifier.Error("Failed to remove game installation");
+            return;
         }
+
+        SelectedGame = gameInstallationService.SelectedGame;
+        LauncherNotifier.Success("Game installation removed");
+    }
+
+    [RelayCommand]
+    private async Task RefreshGameInstallations()
+    {
+        await gameInstallationService.RefreshInstalledGamesAsync(GameInfo.Subnautica);
+        LauncherNotifier.Success("Refreshed game installations");
     }
 
     [RelayCommand]

@@ -33,6 +33,9 @@ public partial class NitroxAttached : AvaloniaObject
         }
     }
 
+    [GeneratedAttachedProperty(DefaultValue = 8d)]
+    public static partial double GetGapWidth(RadioButton element);
+
     [GeneratedAttachedProperty]
     public static partial bool GetSelected(Interactive element);
 
