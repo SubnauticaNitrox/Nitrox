@@ -22,7 +22,8 @@
     <ControlTheme x:Key="{x:Type controls:CustomTitlebar}" TargetType="controls:CustomTitlebar">
         <Setter Property="Template">
             <ControlTemplate>
-                <Panel Background="Transparent">
+                <Panel Background="Transparent"
+                       WindowDecorationProperties.ElementRole="TitleBar">
                     <Border
                         Padding="5,2"
                         HorizontalAlignment="Left"
@@ -35,6 +36,7 @@
                     <StackPanel>
                         <Button
                             x:Name="PART_MinimizeButton"
+                            WindowDecorationProperties.ElementRole="MinimizeButton"
                             Classes.leftOff1="{x:True}"
                             Classes.leftOff2="{x:True}"
                             Command="{Binding MinimizeCommand, RelativeSource={RelativeSource TemplatedParent}}"
@@ -43,6 +45,7 @@
                         </Button>
                         <Button
                             x:Name="PART_MaximizeButton"
+                            WindowDecorationProperties.ElementRole="MaximizeButton"
                             Classes.leftOff1="{Binding !#PART_MinimizeButton.IsVisible}"
                             Classes.leftOff2="{x:True}"
                             Command="{Binding ToggleMaximizeCommand, RelativeSource={RelativeSource TemplatedParent}}">
@@ -59,6 +62,7 @@
                         </Button>
                         <Button
                             x:Name="PART_CloseButton"
+                            WindowDecorationProperties.ElementRole="CloseButton"
                             Classes="close"
                             Classes.leftOff1="{Binding !#PART_MinimizeButton.IsVisible}"
                             Classes.leftOff2="{Binding !#PART_MaximizeButton.IsVisible}"

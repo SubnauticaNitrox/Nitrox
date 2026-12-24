@@ -67,6 +67,8 @@
 
     <Style Selector="Button">
         <Setter Property="Background" Value="{DynamicResource BrandBorderBackground}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Padding" Value="16 8.73" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -170,13 +172,22 @@
         <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="TextBlock.Foreground" Value="{Binding $parent[Button].Foreground}" />
             <Setter Property="Background" Value="{Binding $parent[Button].Background}" />
+            <Setter Property="BorderBrush" Value="{Binding $parent[Button].BorderBrush}" />
             <Setter Property="CornerRadius" Value="{Binding $parent[Button].CornerRadius}" />
         </Style>
         <Style Selector="^:pointerover">
             <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
                 <Setter Property="TextBlock.Foreground" Value="{Binding $parent[Button].Foreground}" />
                 <Setter Property="Background" Value="{Binding $parent[Button].Background}" />
+                <Setter Property="BorderBrush" Value="{Binding $parent[Button].BorderBrush}" />
                 <Setter Property="Cursor" Value="{Binding $parent[Button].Cursor}" />
+            </Style>
+        </Style>
+        <Style Selector="^:pressed">
+            <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="TextBlock.Foreground" Value="{Binding $parent[Button].Foreground}" />
+                <Setter Property="Background" Value="{Binding $parent[Button].Background}" />
+                <Setter Property="BorderBrush" Value="{Binding $parent[Button].BorderBrush}" />
             </Style>
         </Style>
         <Style Selector="^:disabled">
@@ -184,6 +195,7 @@
             <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
                 <Setter Property="TextBlock.Foreground" Value="{Binding $parent[Button].Foreground}" />
                 <Setter Property="Background" Value="{Binding $parent[Button].Background}" />
+                <Setter Property="BorderBrush" Value="{Binding $parent[Button].BorderBrush}" />
                 <Setter Property="Cursor" Value="{Binding $parent[Button].Cursor}" />
             </Style>
         </Style>
