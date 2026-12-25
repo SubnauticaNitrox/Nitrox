@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
@@ -6,15 +7,17 @@ using Nitrox.Model.Subnautica.Helper;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
+using Nitrox.Server.Subnautica.Models.PlayerProperties.Connected;
+using Nitrox.Server.Subnautica.Services;
 using static Nitrox.Model.Subnautica.Packets.EntityTransformUpdates;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-internal sealed class LastEntityTransformUpdateProcessor(WorldEntityManager worldEntityManager, SimulationOwnershipData simulationOwnershipData, PlayerManager playerManager, EntitySimulation entitySimulation) : IAuthPacketProcessor<LastEntityTransformUpdate>
+internal sealed class LastEntityTransformUpdateProcessor(WorldEntityManager worldEntityManager, SimulationOwnershipData simulationOwnershipData, PlayerService playerService, EntitySimulation entitySimulation) : IAuthPacketProcessor<LastEntityTransformUpdate>
 {
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
     private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
-    private readonly PlayerManager playerManager = playerManager;
+    private readonly PlayerService playerService = playerService;
     private readonly EntitySimulation entitySimulation = entitySimulation;
 
     public async Task Process(AuthProcessorContext context, LastEntityTransformUpdate packet)
@@ -25,7 +28,7 @@ internal sealed class LastEntityTransformUpdateProcessor(WorldEntityManager worl
             return;
         }
 
-        if (!worldEntityManager.TryUpdateEntityPosition(lastUpdate.Id, lastUpdate.Position, lastUpdate.Rotation, out AbsoluteEntityCell currentCell, out WorldEntity worldEntity))
+        if (!worldEntityManager.TryUpdateEntityPosition(lastUpdate.Id, lastUpdate.Position, lastUpdate.Rotation, out AbsoluteEntityCell _, out WorldEntity worldEntity))
         {
             return;
         }
@@ -39,16 +42,16 @@ internal sealed class LastEntityTransformUpdateProcessor(WorldEntityManager worl
 
         EntityTransformUpdates entityTransformUpdates = new([lastUpdate]);
 
-        foreach (Player player in playerManager.GetConnectedPlayersExcept(context.Sender.SessionId))
+        foreach (SessionId sessionId in playerService.GetSessionsExcept(context.Sender))
         {
-            if (player.CanSee(worldEntity))
+            if (playerService.Get<VisibleCellsProperty>(sessionId).CanSee(worldEntity))
             {
-                await context.SendAsync(entityTransformUpdates, player.SessionId);
+                await context.SendAsync(entityTransformUpdates, sessionId);
             }
         }
 
         List<SimulatedEntity> simulationChanges = [];
-        entitySimulation.AssignEntitiesToOtherPlayers(context.Sender.SessionId, [worldEntity], simulationChanges, true);
+        entitySimulation.AssignEntitiesToOtherPlayers(context.Sender, [worldEntity], simulationChanges, true);
 
         await context.SendToAllAsync(new SimulationOwnershipChange(simulationChanges));
     }

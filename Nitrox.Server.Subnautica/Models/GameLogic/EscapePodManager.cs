@@ -11,13 +11,15 @@ using Nitrox.Server.Subnautica.Models.Factories;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Server.Subnautica.Models.Resources.Parsers;
+using Nitrox.Server.Subnautica.Services;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
-internal class EscapePodManager(RandomFactory randomFactory, EntityRegistry entityRegistry, RandomStartResource randomStartResource, IOptions<SubnauticaServerOptions> options, IPacketSender packetSender)
+internal class EscapePodManager(PlayerService playerService, RandomFactory randomFactory, EntityRegistry entityRegistry, RandomStartResource randomStartResource, IPacketSender packetSender, IOptions<SubnauticaServerOptions> options)
 {
     private const int PLAYERS_PER_ESCAPEPOD = 100;
 
+    private readonly PlayerService playerService = playerService;
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly RandomStartResource randomStartResource = randomStartResource;
     private readonly IOptions<SubnauticaServerOptions> options = options;
@@ -150,11 +152,11 @@ internal class EscapePodManager(RandomFactory randomFactory, EntityRegistry enti
         }
     }
 
-    public async Task SetupIntroSequenceAsync(Player playerA, Player playerB)
+    public async Task SetupIntroSequenceAsync(SessionId playerA, SessionId playerB)
     {
-        EscapePodEntity escapePod = escapePodsByPlayerId[playerA.PeerId];
+        EscapePodEntity escapePod = escapePodsByPlayerId[playerService.GetPeerId(playerA)];
 
-        if (escapePodsByPlayerId[playerB.PeerId] != escapePod)
+        if (escapePodsByPlayerId[playerService.GetPeerId(playerB)] != escapePod)
         {
             // The two players are in different escape pods, so don't sync the escape pod fire.
             // In this case the fire can just exist locally for each client, with no sync
@@ -166,8 +168,8 @@ internal class EscapePodManager(RandomFactory randomFactory, EntityRegistry enti
         Entity fireEntity = new PathBasedChildEntity("Intro", new NitroxId(), NitroxTechType.None, null, escapePod.Id, []);
 
         SpawnEntities spawnEntities = new(fireEntity);
-        await packetSender.SendPacketAsync(spawnEntities, playerA.SessionId);
-        await packetSender.SendPacketAsync(spawnEntities, playerB.SessionId);
+        await packetSender.SendPacketAsync(spawnEntities, playerA);
+        await packetSender.SendPacketAsync(spawnEntities, playerB);
     }
 
     private static bool HasEmptySlot([NotNullWhen(true)] EscapePodEntity? pod)

@@ -8,18 +8,22 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.MultiplayerSession;
 using Nitrox.Server.Subnautica.Models.AppEvents;
+using Nitrox.Server.Subnautica.Models.AppEvents.Core;
 using Nitrox.Server.Subnautica.Models.Communication;
 using Nitrox.Server.Subnautica.Models.GameLogic.Bases;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
+using Nitrox.Server.Subnautica.Models.PlayerProperties;
+using Nitrox.Server.Subnautica.Models.PlayerProperties.Connected;
 using Nitrox.Server.Subnautica.Models.Resources.Parsers;
+using Nitrox.Server.Subnautica.Services;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 // TODO: Refactor this to a QueuingBackgroundService to simplify state tracking.
 internal sealed class JoiningManager(
     IPacketSender packetSender,
-    PlayerManager playerManager,
+    PlayerService playerService,
     SessionManager sessionManager,
     WorldEntityManager worldEntityManager,
     PdaManager pdaManager,
@@ -35,7 +39,7 @@ internal sealed class JoiningManager(
     : ISessionCleaner
 {
     private readonly IPacketSender packetSender = packetSender;
-    private readonly PlayerManager playerManager = playerManager;
+    private readonly PlayerService playerService = playerService;
     private readonly SessionManager sessionManager = sessionManager;
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
     private readonly PdaManager pdaManager = pdaManager;
@@ -70,7 +74,7 @@ internal sealed class JoiningManager(
             try
             {
                 SessionId sessionId = joinQueue.Dequeue();
-                string? name = playerManager.GetPlayerReservation(sessionId)?.PlayerName;
+                string? name = playerService.GetPlayerReservation(sessionId)?.PlayerName;
                 if (name == null)
                 {
                     continue;
@@ -114,11 +118,7 @@ internal sealed class JoiningManager(
                 else
                 {
                     logger.ZLogInformation($"Player {name} joined successfully. Remaining requests: {joinQueue.Count}");
-                    if (!playerManager.TryGetPlayerBySessionId(sessionId, out Player? player))
-                    {
-                        throw new Exception($"Failed to get player object for session #{sessionId}");
-                    }
-                    BroadcastPlayerJoined(player);
+                    BroadcastPlayerJoined(sessionId);
                 }
             }
             catch (Exception e)
@@ -133,7 +133,7 @@ internal sealed class JoiningManager(
         // Necessary to avoid race conditions between JoinQueueLoop and AddToJoinQueue
         lock (queueLocker)
         {
-            logger.ZLogInformation($"Added player {playerManager.GetPlayerReservation(sessionId)?.PlayerName} to queue");
+            logger.ZLogInformation($"Added player {playerService.GetPlayerReservation(sessionId)?.PlayerName} to queue");
             joinQueue.Enqueue(sessionId);
 
             if (queueActive)
@@ -152,116 +152,122 @@ internal sealed class JoiningManager(
 
     private async Task SendInitialSyncAsync(SessionId sessionId)
     {
-        Player player = playerManager.CreatePlayerData(sessionId, out bool wasBrandNewPlayer);
-        (NitroxId assignedEscapePodId, EscapePodEntity? newlyCreatedEscapePod) = await escapePodManager.AssignPlayerToEscapePodAsync(player.PeerId);
+        bool isBrandNewPlayer = playerService.Get<IsNewPlayerProperty>(sessionId).Value;
+        (NitroxId assignedEscapePodId, EscapePodEntity? newlyCreatedEscapePod) = await escapePodManager.AssignPlayerToEscapePodAsync(playerService.GetPeerId(sessionId));
 
-        if (wasBrandNewPlayer)
+        if (isBrandNewPlayer)
         {
-            player.SubRootId = assignedEscapePodId;
+            playerService.Get<SubRootIdProperty>(sessionId).Value = assignedEscapePodId;
         }
-
         if (newlyCreatedEscapePod is { } validEscapePod)
         {
             worldEntityManager.TrackEntityInTheWorld(validEscapePod);
             SpawnEntities spawnNewEscapePod = new(validEscapePod);
-            foreach (Player otherPlayer in playerManager.GetConnectedPlayersExcept(sessionId))
+            foreach (SessionId otherPlayer in playerService.GetSessionsExcept(sessionId))
             {
                 // Players still queued haven't received InitialPlayerSync yet, so they'll get the pod (with their PlayerEntity) there
-                if (otherPlayer.Entity != null)
+                if (playerService.Get<EntityProperty>(otherPlayer).Value != null)
                 {
-                    await packetSender.SendPacketAsync(spawnNewEscapePod, otherPlayer.SessionId);
+                    await packetSender.SendPacketAsync(spawnNewEscapePod, otherPlayer);
                 }
             }
         }
 
-        // TODO: Remove this code when security of player login is improved by https://github.com/SubnauticaNitrox/Nitrox/issues/1996
-        // We need to reset permissions on join, otherwise players can impersonate an admin easily.
-        player.Permissions = options.Value.DefaultPlayerPerm;
-
         // Make players on localhost admin by default.
         if (options.Value.LocalhostIsAdmin && sessionManager.GetEndPoint(sessionId)?.Address.IsLocalhost() == true)
         {
-            logger.ZLogInformation($"Granted admin to '{player.Name}' because they're playing on the host machine");
-            player.Permissions = Perms.ADMIN;
+            logger.ZLogInformation($"Granted admin to '{playerService.Get<NameProperty>(sessionId).Value}' because they're playing on the host machine");
+            playerService.Get<PermissionsProperty>(sessionId).Value = Perms.ADMIN;
         }
 
-        List<SimulatedEntity> simulations = entitySimulation.AssignGlobalRootEntitiesAndGetData(player);
+        List<SimulatedEntity> simulations = entitySimulation.AssignGlobalRootEntitiesAndGetData(sessionId);
 
-        player.Entity = wasBrandNewPlayer ? await SetupNewPlayerEntityAsync(player) : await RespawnExistingEntityAsync(player);
-
+        playerService.Get<EntityProperty>(sessionId).Value = isBrandNewPlayer ? await SetupNewPlayerEntityAsync() : await RespawnExistingEntityAsync();
         List<GlobalRootEntity> globalRootEntities = worldEntityManager.GetGlobalRootEntities(true);
-        bool isFirstPlayer = playerManager.GetConnectedPlayers().Count == 1;
+        bool isFirstPlayer = playerService.GetPlayersWithGameEntityCount() == 1; // == 0 is impossible since the current player is always initialized.
 
         InitialPlayerSync initialPlayerSync = new(
-            player.GameObjectId,
-            wasBrandNewPlayer,
+            playerService.Get<GameObjectIdProperty>(sessionId).Value,
+            isBrandNewPlayer,
             assignedEscapePodId,
-            player.EquippedItems,
-            player.UsedItems,
-            player.QuickSlotsBindingIds,
+            playerService.Get<EquippedItemsProperty>(sessionId).Value,
+            playerService.Get<UsedItemsProperty>(sessionId).Value,
+            playerService.Get<QuickSlotsProperty>(sessionId).Value.ToList(),
             pdaManager.GetInitialPDAData(),
-            storyManager.GetInitialStoryGoalData(storyScheduler, player),
-            player.Position,
-            player.Rotation,
-            player.SubRootId,
-            player.Stats,
-            GetOtherPlayers(player),
+            storyManager.GetInitialStoryGoalData(storyScheduler, sessionId),
+            playerService.Get<PositionProperty>(sessionId).Value,
+            playerService.Get<RotationProperty>(sessionId).Value,
+            playerService.Get<SubRootIdProperty>(sessionId).Value,
+            playerService.Get<StatsProperty>(sessionId).Value,
+            GetOtherPlayers(),
             globalRootEntities,
             simulations,
-            player.GameMode,
-            player.Permissions,
-            wasBrandNewPlayer ? IntroCinematicMode.LOADING : IntroCinematicMode.COMPLETED,
-            new(new(player.PingInstancePreferences), player.PinnedRecipePreferences.ToList()),
+            playerService.Get<GameModeProperty>(sessionId).Value,
+            playerService.Get<PermissionsProperty>(sessionId).Value,
+            isBrandNewPlayer ? IntroCinematicMode.LOADING : IntroCinematicMode.COMPLETED,
+            new(new(playerService.Get<PingsProperty>(sessionId).Value), playerService.Get<PinnedRecipesProperty>(sessionId).Value.ToList()),
             storyManager.GetTimeData(),
             isFirstPlayer,
             BuildingManager.GetEntitiesOperations(globalRootEntities),
             options.Value.KeepInventoryOnDeath,
             sessionSettings,
-            player.InPrecursor,
-            player.DisplaySurfaceWater,
+            playerService.Get<InPrecursorProperty>(sessionId).Value,
+            playerService.Get<DisplaySurfaceWaterProperty>(sessionId).Value,
             options.Value.MarkDeathPointsWithBeacon
         );
 
-        await packetSender.SendPacketAsync(initialPlayerSync, player.SessionId);
+        await packetSender.SendPacketAsync(initialPlayerSync, sessionId);
 
-        IEnumerable<PlayerContext> GetOtherPlayers(Player player)
+        IEnumerable<PlayerContext> GetOtherPlayers()
         {
-            return playerManager.GetConnectedPlayers().Where(p => p != player).Select(p => p.PlayerContext);
+            foreach (SessionId id in playerService.GetSessionsExcept(sessionId))
+            {
+                PlayerContext context;
+                try
+                {
+                    context = playerService.Get<ContextProperty>(id).Value;
+                }
+                catch (InvalidOperationException)
+                {
+                    continue;
+                }
+                yield return context;
+            }
         }
 
-        async Task<PlayerEntity> SetupNewPlayerEntityAsync(Player player)
+        async Task<PlayerEntity> SetupNewPlayerEntityAsync()
         {
-            NitroxTransform transform = new(player.Position, player.Rotation, NitroxVector3.One);
+            NitroxTransform transform = new(playerService.Get<PositionProperty>(sessionId).Value, playerService.Get<RotationProperty>(sessionId).Value, NitroxVector3.One);
             List<Entity> startingItems = [];
             foreach (NitroxTechType techType in await lootSpawnerResource.GetEscapePodTechTypesAsync())
             {
-                startingItems.Add(new InventoryItemEntity(new(), null, techType, null, player.GameObjectId, []));
+                startingItems.Add(new InventoryItemEntity(new(), null, techType, null, playerService.Get<GameObjectIdProperty>(sessionId).Value, []));
             }
 
-            PlayerEntity playerEntity = new(transform, 0, null, false, player.GameObjectId, NitroxTechType.None, null, player.SubRootId.OrNull(), startingItems);
+            PlayerEntity playerEntity = new(transform, 0, null, false, playerService.Get<GameObjectIdProperty>(sessionId).Value, NitroxTechType.None, null, playerService.Get<SubRootIdProperty>(sessionId).Value, startingItems);
             entityRegistry.AddOrUpdate(playerEntity);
             worldEntityManager.TrackEntityInTheWorld(playerEntity);
             return playerEntity;
         }
 
-        async Task<PlayerEntity> RespawnExistingEntityAsync(Player player)
+        async Task<PlayerEntity> RespawnExistingEntityAsync()
         {
-            if (entityRegistry.TryGetEntityById(player.PlayerContext.PlayerNitroxId, out PlayerEntity playerWorldEntity))
+            if (entityRegistry.TryGetEntityById(playerService.Get<GameObjectIdProperty>(sessionId).Value, out PlayerEntity playerWorldEntity))
             {
                 return playerWorldEntity;
             }
-            logger.ZLogError($"Unable to find player entity for {player.Name}. Re-creating one");
-            return await SetupNewPlayerEntityAsync(player);
+            logger.ZLogError($"Unable to find player entity for {playerService.Get<NameProperty>(sessionId).Value}. Re-creating one");
+            return await SetupNewPlayerEntityAsync();
         }
     }
 
-    private void BroadcastPlayerJoined(Player player)
+    private void BroadcastPlayerJoined(SessionId sessionId)
     {
-        PlayerJoinedMultiplayerSession playerJoinedPacket = new(player.PlayerContext, player.Entity);
-        packetSender.SendPacketToOthersAsync(playerJoinedPacket, player.SessionId);
+        PlayerJoinedMultiplayerSession playerJoinedPacket = new(playerService.Get<ContextProperty>(sessionId).Value, playerService.Get<EntityProperty>(sessionId).Value);
+        packetSender.SendPacketToOthersAsync(playerJoinedPacket, sessionId);
     }
 
-    public Task OnEventAsync(ISessionCleaner.Args args)
+    Task IEvent<ISessionCleaner.Args>.OnEventAsync(ISessionCleaner.Args args)
     {
         // They may have been queued, so just erase their entry
         joinQueue.RemoveWhere(sessionId => Equals(sessionId, args.Session.Id));
