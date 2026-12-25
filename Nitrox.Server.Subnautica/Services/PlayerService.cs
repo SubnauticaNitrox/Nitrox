@@ -154,7 +154,7 @@ internal sealed partial class PlayerService(
         }
 
         // TODO: Better authentication than player name ...
-        PeerId? assignedPlayerIdForSession = TryGetPeerId(playerName);
+        PeerId? assignedPlayerIdForSession = await TryGetPeerIdAsync(playerName);
 
         PlayerContext playerContext = await CreateOrResetPlayerDataAsync(sessionId, assignedPlayerIdForSession, playerName, playerSettings);
 
@@ -337,8 +337,9 @@ internal sealed partial class PlayerService(
         return Get<ContextProperty>(sessionId).Value;
     }
 
-    private PeerId? TryGetPeerId(string playerName)
+    private async Task<PeerId?> TryGetPeerIdAsync(string playerName)
     {
+        await loaded.Task;
         foreach (PeerId peerId in playerProperties.Keys)
         {
             if (Get<NameProperty>(peerId).Value == playerName)
