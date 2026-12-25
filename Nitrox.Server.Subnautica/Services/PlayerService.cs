@@ -67,10 +67,7 @@ internal sealed partial class PlayerService(
     /// <summary>
     ///     True if the player is reserved and authenticated by the server as a valid player.
     /// </summary>
-    public PlayerContext? GetPlayerReservation(SessionId sessionId)
-    {
-        return reservations.TryGetValue(sessionId, out PlayerContext player) ? player : null;
-    }
+    public PlayerContext? GetPlayerReservation(SessionId sessionId) => reservations.TryGetValue(sessionId, out PlayerContext player) ? player : null;
 
     /// <summary>
     ///     Returns the sessions that have been reserved as a valid player.
@@ -292,6 +289,8 @@ internal sealed partial class PlayerService(
         }
     }
 
+    public int GetPlayersWithEntityCount() => GetAll<EntityProperty>().Count(p => p.Property.Value != null);
+
     private async Task<PlayerContext> CreateOrResetPlayerDataAsync(SessionId sessionId, PeerId? existingPeerId, string playerName, PlayerSettings playerSettings)
     {
         await loaded.Task;
@@ -335,16 +334,16 @@ internal sealed partial class PlayerService(
         Get<NameProperty>(sessionId).Value = playerName;
         IntroCinematicMode introCinematicMode = existingPeerId.HasValue ? IntroCinematicMode.COMPLETED : IntroCinematicMode.LOADING;
         Get<IntroCinematicModeProperty>(sessionId).Value = introCinematicMode;
-        return Get<ContextProperty>(sessionId).Value = new(playerName,
-                                                           sessionId,
-                                                           Get<GameObjectIdProperty>(sessionId).Value,
-                                                           !existingPeerId.HasValue,
-                                                           playerSettings,
-                                                           false,
-                                                           Get<GameModeProperty>(sessionId).Value,
-                                                           null,
-                                                           introCinematicMode,
-                                                           Get<AnimationProperty>(sessionId).Value);
+        return Get<ContextProperty>(sessionId).Value = new PlayerContext(playerName,
+                                                                         sessionId,
+                                                                         Get<GameObjectIdProperty>(sessionId).Value,
+                                                                         !existingPeerId.HasValue,
+                                                                         playerSettings,
+                                                                         false,
+                                                                         Get<GameModeProperty>(sessionId).Value,
+                                                                         null,
+                                                                         introCinematicMode,
+                                                                         Get<AnimationProperty>(sessionId).Value);
     }
 
     private PeerId? TryGetPeerId(string playerName)
