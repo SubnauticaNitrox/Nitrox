@@ -5,6 +5,7 @@ using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Packets.Processors.Core;
 using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours;
+using NitroxClient.MonoBehaviours.Cyclops;
 using NitroxClient.MonoBehaviours.Vehicles;
 using NitroxClient.Unity.Helper;
 using UnityEngine;
@@ -28,6 +29,12 @@ internal sealed class VehicleDockingProcessor(Vehicles vehicles) : IClientPacket
         {
             Log.Error($"[{nameof(VehicleDockingProcessor)}] could not find VehicleDockingBay component on {packet.DockId}");
             return Task.CompletedTask;
+        }
+
+        if (dockingBay.GetSubRoot().TryGetComponent(out NitroxCyclops cyclops))
+        {
+            // Prevent the remote vehicle from shoving/rotating a piloted Cyclops during waitTime and the docking lerp
+            cyclops.SetVehicleCollisionsIgnored(vehicle, true);
         }
 
         VehicleMovementReplicator vehicleMovementReplicator = vehicle.GetComponent<VehicleMovementReplicator>();
@@ -93,10 +100,6 @@ internal sealed class VehicleDockingProcessor(Vehicles vehicles) : IClientPacket
         // If vehicle ownership changes then it'll still be fine because the verification will still be on the vehicle ownership.
         bay.CancelInvoke(nameof(VehicleDockingBay.RepairVehicle));
         bay.InvokeRepeating(nameof(VehicleDockingBay.RepairVehicle), 0.0f, 5f);
-
-        // Vehicle.docked setter also sets the rigid body kinematic of the vehicle to true, we don't want that behaviour
-        // Therefore disable kinematic (again) to remove the bouncing behavior
-        vehicle.useRigidbody.isKinematic = false;
 
         if (vehicleMovementReplicator)
         {
