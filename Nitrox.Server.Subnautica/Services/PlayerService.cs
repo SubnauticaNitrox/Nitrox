@@ -45,11 +45,7 @@ internal sealed partial class PlayerService(
     private readonly ThreadSafeDictionary<PeerId, Dictionary<Type, IPlayerProperty>> playerProperties = [];
     private readonly ThreadSafeDictionary<SessionId, PlayerContext> reservations = [];
 
-    private readonly ThreadSafeDictionary<string, SessionId> reservedPlayerNames =
-    [
-        // "Player" is often used to identify the local player and should not be used by any user
-        new KeyValuePair<string, SessionId>("Player", (SessionId)0)
-    ];
+    private readonly ThreadSafeDictionary<string, SessionId> reservedPlayerNames = [];
 
     private readonly IServiceProvider services = services;
     private readonly SessionManager sessionManager = sessionManager;
@@ -153,7 +149,8 @@ internal sealed partial class PlayerService(
         }
 
         string playerName = authenticationContext.Username;
-        if (!reservedPlayerNames.TryAdd(playerName, sessionId))
+        // "Player" is often used to identify the local player and should not be used by any user.
+        if (playerName == "Player" || !reservedPlayerNames.TryAdd(playerName, sessionId))
         {
             MultiplayerSessionReservationState rejectedState = MultiplayerSessionReservationState.REJECTED | MultiplayerSessionReservationState.UNIQUE_PLAYER_NAME_CONSTRAINT_VIOLATED;
             return new MultiplayerSessionReservation(sessionId, rejectedState);
