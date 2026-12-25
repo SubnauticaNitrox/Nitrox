@@ -2,12 +2,25 @@ using System.Reflection;
 using Nitrox.Model.DataStructures;
 using NitroxClient.GameLogic;
 using NitroxClient.GameLogic.Simulation;
+using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
 public sealed partial class DockedVehicleHandTarget_OnHandClick_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo targetMethod = Reflect.Method((DockedVehicleHandTarget t) => t.OnHandClick(default));
+
+    // cyclops_launch_bay_controller ignores prepare == true in these transient states; starting an undock during them
+    // clears prepare after 0.25s and permanently deadlocks once the animator reaches launchbay_closed.
+    private static readonly int[] busyCyclopsDockStateHashes =
+    [
+        Animator.StringToHash("doors open"),
+        Animator.StringToHash("opened"),
+        Animator.StringToHash("doors close"),
+        Animator.StringToHash("seamoth_docking animation"),
+        Animator.StringToHash("seamoth_docking animation VR"),
+        Animator.StringToHash("launchbay_doors_close")
+    ];
 
     internal static PlayerCinematicController PendingCinematicController { get; private set; }
 
@@ -16,7 +29,7 @@ public sealed partial class DockedVehicleHandTarget_OnHandClick_Patch : NitroxPa
         Vehicle vehicle = __instance.dockingBay.GetDockedVehicle();
 
         // Conditions under which the function does nothing
-        if (!__instance.dockingBay.HasUndockingClearance() || !vehicle || !vehicle.TryGetIdOrWarn(out NitroxId vehicleId))
+        if (!__instance.dockingBay.HasUndockingClearance() || !vehicle || IsCyclopsDockBusy(__instance.dockingBay) || !vehicle.TryGetIdOrWarn(out NitroxId vehicleId))
         {
             return false;
         }
@@ -37,6 +50,25 @@ public sealed partial class DockedVehicleHandTarget_OnHandClick_Patch : NitroxPa
     public static void Finalizer()
     {
         PendingCinematicController = null;
+    }
+
+    // Prevent activity while an animation transition is still ongoing to avoid deadlocks
+    private static bool IsCyclopsDockBusy(VehicleDockingBay bay)
+    {
+        if (!bay.GetSubRoot().isCyclops)
+        {
+            return false;
+        }
+
+        int currentStateHash = bay.animator.GetCurrentAnimatorStateInfo(0).shortNameHash;
+        for (int i = 0; i < busyCyclopsDockStateHashes.Length; i++)
+        {
+            if (currentStateHash == busyCyclopsDockStateHashes[i])
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void ReceivedSimulationLockResponse(NitroxId vehicleId, bool lockAcquired, HandInteraction<DockedVehicleHandTarget> context)
