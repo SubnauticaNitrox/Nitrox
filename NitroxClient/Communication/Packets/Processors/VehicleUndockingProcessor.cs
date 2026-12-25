@@ -4,6 +4,7 @@ using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Packets.Processors.Core;
 using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours;
+using NitroxClient.MonoBehaviours.Cyclops;
 using NitroxClient.MonoBehaviours.Vehicles;
 using UnityEngine;
 
@@ -96,7 +97,14 @@ internal sealed class VehicleUndockingProcessor(Vehicles vehicles, PlayerManager
             player.SetVehicle(vehicle);
         }
 
-        if (!isCyclops)
+        if (isCyclops)
+        {
+            if (vehicleDockingBay.GetSubRoot().TryGetComponent(out NitroxCyclops cyclops))
+            {
+                cyclops.SetVehicleCollisionsIgnored(vehicle, false);
+            }
+        }
+        else
         {
             vehicle.StartCoroutine(PlayUndockDrop(vehicle, vehicleDockingBay.transform.position.y));
         }

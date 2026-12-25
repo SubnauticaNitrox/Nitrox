@@ -12,6 +12,12 @@ public class AnimatorDrawer : IDrawer<Animator>
             target.updateMode = NitroxGUILayout.EnumPopup(target.updateMode, NitroxGUILayout.VALUE_WIDTH);
         }
 
+        using (new GUILayout.HorizontalScope())
+        {
+            GUILayout.Label("cullingMode", GUILayout.Width(200));
+            target.cullingMode = NitroxGUILayout.EnumPopup(target.cullingMode, NitroxGUILayout.VALUE_WIDTH);
+        }
+
         GUILayout.Label($"Parameters [{target.parameterCount}]:");
         foreach (AnimatorControllerParameter parameter in target.parameters)
         {
