@@ -9,7 +9,7 @@ internal sealed class QuickSlotsProperty : IPlayerProperty<ThreadSafeList<Nitrox
 {
     public ThreadSafeList<NitroxId?> Value
     {
-        get => Interlocked.CompareExchange(ref field, [], []);
+        get => Interlocked.CompareExchange(ref field, null, null);
         set => Interlocked.Exchange(ref field, value);
     } = [];
 }

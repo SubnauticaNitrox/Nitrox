@@ -12,7 +12,7 @@ internal sealed class CompletedGoalsWithTimestampProperty : IPlayerProperty<Thre
 {
     public ThreadSafeDictionary<string, float> Value
     {
-        get => Interlocked.CompareExchange(ref field, [], []);
+        get => Interlocked.CompareExchange(ref field, null, null);
         set => Interlocked.Exchange(ref field, value);
     } = [];
 }

@@ -7,7 +7,7 @@ internal sealed class EquippedItemsProperty : IPlayerProperty<ThreadSafeDictiona
 {
     public ThreadSafeDictionary<string, NitroxId> Value
     {
-        get => Interlocked.CompareExchange(ref field, [], []);
+        get => Interlocked.CompareExchange(ref field, null, null);
         set => Interlocked.Exchange(ref field, value);
     } = [];
 }

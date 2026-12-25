@@ -11,7 +11,7 @@ internal sealed class PinnedRecipesProperty : IPlayerProperty<ThreadSafeList<int
 {
     public ThreadSafeList<int> Value
     {
-        get => Interlocked.CompareExchange(ref field, [], []);
+        get => Interlocked.CompareExchange(ref field, null, null);
         set => Interlocked.Exchange(ref field, value);
     } = [];
 }

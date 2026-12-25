@@ -15,7 +15,7 @@ internal sealed class PingsProperty : IPlayerProperty<ThreadSafeDictionary<strin
 {
     public ThreadSafeDictionary<string, PingInstancePreference> Value
     {
-        get => Interlocked.CompareExchange(ref field, [], []);
+        get => Interlocked.CompareExchange(ref field, null, null);
         set => Interlocked.Exchange(ref field, value);
     } = [];
 }

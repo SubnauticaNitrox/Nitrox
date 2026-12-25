@@ -8,7 +8,7 @@ internal sealed class UsedItemsProperty : IPlayerProperty<ThreadSafeSet<NitroxTe
 {
     public ThreadSafeSet<NitroxTechType> Value
     {
-        get => Interlocked.CompareExchange(ref field, [], []);
+        get => Interlocked.CompareExchange(ref field, null, null);
         set => Interlocked.Exchange(ref field, value);
     } = [];
 }
