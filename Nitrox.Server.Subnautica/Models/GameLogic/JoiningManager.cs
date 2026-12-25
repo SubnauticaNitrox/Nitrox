@@ -184,7 +184,7 @@ internal sealed class JoiningManager(
 
         playerService.Get<EntityProperty>(sessionId).Value = isBrandNewPlayer ? await SetupNewPlayerEntityAsync() : await RespawnExistingEntityAsync();
         List<GlobalRootEntity> globalRootEntities = worldEntityManager.GetGlobalRootEntities(true);
-        bool isFirstPlayer = playerService.GetPlayersWithEntityCount() == 1; // == 0 is impossible since the current player is initialized.
+        bool isFirstPlayer = playerService.GetPlayersWithGameEntityCount() == 1; // == 0 is impossible since the current player is always initialized.
 
         InitialPlayerSync initialPlayerSync = new(
             playerService.Get<GameObjectIdProperty>(sessionId).Value,
@@ -218,7 +218,22 @@ internal sealed class JoiningManager(
 
         await packetSender.SendPacketAsync(initialPlayerSync, sessionId);
 
-        IEnumerable<PlayerContext> GetOtherPlayers() => playerService.GetSessionsExcept(sessionId).Select(p => playerService.Get<ContextProperty>(p).Value);
+        IEnumerable<PlayerContext> GetOtherPlayers()
+        {
+            foreach (SessionId id in playerService.GetSessionsExcept(sessionId))
+            {
+                PlayerContext context;
+                try
+                {
+                    context = playerService.Get<ContextProperty>(id).Value;
+                }
+                catch (InvalidOperationException)
+                {
+                    continue;
+                }
+                yield return context;
+            }
+        }
 
         async Task<PlayerEntity> SetupNewPlayerEntityAsync()
         {

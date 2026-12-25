@@ -289,7 +289,7 @@ internal sealed partial class PlayerService(
         }
     }
 
-    public int GetPlayersWithEntityCount() => GetAll<EntityProperty>().Count(p => p.Property.Value != null);
+    public int GetPlayersWithGameEntityCount() => GetAll<EntityProperty>().Count(p => p.Property.Value != null);
 
     private async Task<PlayerContext> CreateOrResetPlayerDataAsync(SessionId sessionId, PeerId? existingPeerId, string playerName, PlayerSettings playerSettings)
     {
@@ -332,18 +332,9 @@ internal sealed partial class PlayerService(
         Get<VisitCountProperty>(sessionId).Increment();
         Get<SessionIdProperty>(sessionId).Value = sessionId;
         Get<NameProperty>(sessionId).Value = playerName;
-        IntroCinematicMode introCinematicMode = existingPeerId.HasValue ? IntroCinematicMode.COMPLETED : IntroCinematicMode.LOADING;
-        Get<IntroCinematicModeProperty>(sessionId).Value = introCinematicMode;
-        return Get<ContextProperty>(sessionId).Value = new PlayerContext(playerName,
-                                                                         sessionId,
-                                                                         Get<GameObjectIdProperty>(sessionId).Value,
-                                                                         !existingPeerId.HasValue,
-                                                                         playerSettings,
-                                                                         false,
-                                                                         Get<GameModeProperty>(sessionId).Value,
-                                                                         null,
-                                                                         introCinematicMode,
-                                                                         Get<AnimationProperty>(sessionId).Value);
+        Get<IntroCinematicModeProperty>(sessionId).Value = existingPeerId.HasValue ? IntroCinematicMode.COMPLETED : IntroCinematicMode.LOADING;
+        Get<SettingsProperty>(sessionId).Value = playerSettings;
+        return Get<ContextProperty>(sessionId).Value;
     }
 
     private PeerId? TryGetPeerId(string playerName)
