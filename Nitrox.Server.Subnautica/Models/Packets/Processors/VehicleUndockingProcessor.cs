@@ -11,7 +11,7 @@ internal sealed class VehicleUndockingProcessor(EntityRegistry entityRegistry, I
 
     public async Task Process(AuthProcessorContext context, VehicleUndocking packet)
     {
-        if (packet.UndockingStart)
+        if (packet.IsStarting)
         {
             if (!entityRegistry.TryGetEntityById(packet.VehicleId, out Entity vehicleEntity))
             {

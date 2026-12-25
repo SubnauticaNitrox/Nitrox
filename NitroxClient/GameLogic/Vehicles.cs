@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using Nitrox.Model.Core;
 using NitroxClient.Communication;
@@ -7,7 +6,6 @@ using NitroxClient.GameLogic.Helper;
 using NitroxClient.GameLogic.Spawning.Metadata;
 using NitroxClient.GameLogic.Spawning.Metadata.Extractor;
 using NitroxClient.MonoBehaviours;
-using NitroxClient.Unity.Helper;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
@@ -76,33 +74,6 @@ public class Vehicles
             // after the Cyclops is destroyed, so set it manually instead
             cyclopsMetadata.IsDestroyed = true;
             entities.BroadcastMetadataUpdate(id, cyclopsMetadata);
-        }
-    }
-
-    public static void EngagePlayerMovementSuppressor(Vehicle vehicle)
-    {
-        // TODO: Properly prevent the vehicle from sending position update as long as it's not free from the animation
-        PacketSuppressor<PlayerMovement> playerMovementSuppressor = PacketSuppressor<PlayerMovement>.Suppress();
-        vehicle.StartCoroutine(AllowMovementPacketsAfterDockingAnimation());
-        return;
-
-        /*
-         A poorly timed movement packet will cause major problems when docking because the remote
-         player will think that the player is no longer in a vehicle.  Unfortunately, the game calls
-         the vehicle exit code before the animation completes so we need to suppress any side effects.
-         Two thing we want to protect against:
-
-             1) If a movement packet is received when docking, the player might exit the vehicle early,
-                and it will show them sitting outside the vehicle during the docking animation.
-
-             2) If a movement packet is received when undocking, the player game object will be stuck in
-                place until after the player exits the vehicle.  This causes the player body to stretch to
-                the current cyclops position.
-        */
-        IEnumerator AllowMovementPacketsAfterDockingAnimation()
-        {
-            yield return Yielders.WaitFor3Seconds;
-            playerMovementSuppressor.Dispose();
         }
     }
 
