@@ -86,19 +86,20 @@ public class PatchesTranspilerTest
         [typeof(uGUI_SceneIntro_HandleInput_Patch), -2],
         [typeof(uGUI_SceneIntro_IntroSequence_Patch), 8],
         [typeof(uSkyManager_SetVaryingMaterialProperties_Patch), 0],
-        [typeof(Welder_Weld_Patch), 1],
         [typeof(Poop_Perform_Patch), 1],
         [typeof(SeaDragonMeleeAttack_OnTouchFront_Patch), 9],
         [typeof(SeaDragonMeleeAttack_SwatAttack_Patch), 4],
         [typeof(SeaTreaderSounds_SpawnChunks_Patch), 3],
-        [typeof(Vehicle_TorpedoShot_Patch), 3],
         [typeof(SeamothTorpedo_Update_Patch), 0],
         [typeof(SeaTreader_UpdatePath_Patch), 0],
         [typeof(SeaTreader_UpdateTurning_Patch), 0],
         [typeof(SeaTreader_Update_Patch), 0],
         [typeof(StasisSphere_LateUpdate_Patch), 0],
+        [typeof(Vehicle_TorpedoShot_Patch), 3],
+        [typeof(VehicleDockingBay_LateUpdate_Patch), 4],
         [typeof(WaterParkCreature_BornAsync_Patch), 6],
         [typeof(WaterParkCreature_ManagedUpdate_Patch), 2],
+        [typeof(Welder_Weld_Patch), 1],
     ];
 
     [TestMethod]

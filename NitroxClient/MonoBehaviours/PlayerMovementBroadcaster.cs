@@ -1,15 +1,14 @@
+using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours.Cyclops;
-using Nitrox.Model.Packets;
-using Nitrox.Model.Subnautica.DataStructures;
-using Nitrox.Model.Subnautica.Packets;
 using UnityEngine;
 
 namespace NitroxClient.MonoBehaviours;
 
 public class PlayerMovementBroadcaster : MonoBehaviour
 {
+    private static PlayerCinematicController activeCinematic;
     private LocalPlayer localPlayer;
 
     public void Awake()
@@ -39,7 +38,12 @@ public class PlayerMovementBroadcaster : MonoBehaviour
             return;
         }
 
-        if (Player.main.isPiloting)
+        if (activeCinematic && !activeCinematic.cinematicModeActive)
+        {
+            activeCinematic = null;
+        }
+
+        if (Player.main.isPiloting || activeCinematic)
         {
             return;
         }
@@ -79,5 +83,10 @@ public class PlayerMovementBroadcaster : MonoBehaviour
             return true;
         }
         return false;
+    }
+
+    public static void SuppressWhileCinematicActive(PlayerCinematicController controller)
+    {
+        activeCinematic = controller;
     }
 }
