@@ -22,6 +22,7 @@ internal sealed class BackCommand(PlayerService playerService, ITeleport telepor
         if (checkpointPosition == new CheckpointPositionProperty().Value)
         {
             await context.ReplyAsync("No previous location...");
+            return;
         }
 
         await teleporter.TeleportAsync(context.OriginId, checkpointPosition, playerService.Get<CheckpointSubRootIdProperty>(context.OriginId).Value);
