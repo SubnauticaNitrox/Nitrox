@@ -51,6 +51,7 @@
     <Style Selector="ToggleButton.changelog">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Border

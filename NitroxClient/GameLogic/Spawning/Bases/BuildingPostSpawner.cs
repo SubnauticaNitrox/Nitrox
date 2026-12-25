@@ -1,8 +1,8 @@
 using System;
 using System.Collections;
+using Nitrox.Model.DataStructures;
 using NitroxClient.MonoBehaviours;
 using NitroxClient.MonoBehaviours.Overrides;
-using Nitrox.Model.DataStructures;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic.Spawning.Bases;
@@ -39,6 +39,12 @@ public static class BuildingPostSpawner
     /// </summary>
     public static void SetupBench(GameObject gameObject, NitroxId benchId)
     {
+        // PostSpawner already applied once, no need to log an error
+        if (gameObject.GetComponentInChildren<MultiplayerBench>(true))
+        {
+            return;
+        }
+
         if (!gameObject.TryGetComponent(out Bench bench))
         {
             Log.Error($"[{nameof(BuildingPostSpawner)}] Could not find {nameof(Bench)} on {gameObject.name}");

@@ -5,6 +5,7 @@ using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.Helper;
 using Nitrox.Server.Subnautica.Models.AppEvents;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Server.Subnautica.Models.PlayerProperties;
@@ -25,155 +26,166 @@ internal sealed class EntitySimulation(IPacketSender packetSender, EntityRegistr
     private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
 
-    public IEnumerable<SimulatedEntity> GetSimulationChangesForCell(SessionId sessionId, AbsoluteEntityCell cell)
+    /// <returns>The successfully acquired entities from the provided <paramref name="cell"/>.</returns>
+    public IEnumerable<SimulatedEntity> TryAcquireCellEntities(SessionId sessionId, AbsoluteEntityCell cell)
     {
-        foreach (WorldEntity entity in GetPlayerSimulatedEntities(sessionId, cell))
-        {
-            bool doesEntityMove = ShouldSimulateEntityMovement(entity);
-            yield return new SimulatedEntity(entity.Id, sessionId, doesEntityMove, DEFAULT_ENTITY_SIMULATION_LOCKTYPE);
-        }
+        return TryAcquireEntities(sessionId, worldEntityManager.EnumerateCellEntities(cell), true, true);
     }
 
-    public void FillWithRemovedCells(SessionId sessionId, AbsoluteEntityCell removedCell, List<SimulatedEntity> ownershipChanges)
+    private IEnumerable<SimulatedEntity> TryAcquireEntities(SessionId sessionId, IEnumerable<Entity> entities, bool checkPlayerCanSee, bool propagate)
     {
-        AssignEntitiesToOtherPlayers(sessionId, GetEntitiesToRevoke(sessionId, removedCell), ownershipChanges);
-        return;
-
-        IEnumerable<WorldEntity> GetEntitiesOfCell(AbsoluteEntityCell cell)
+        foreach (Entity entity in entities)
         {
-            foreach (WorldEntity entity in worldEntityManager.GetEntities(cell))
-            {
-                yield return entity;
-                foreach (WorldEntity child in GetSimulatableChildren(entity))
-                {
-                    yield return child;
-                }
-            }
-        }
-
-        IEnumerable<WorldEntity> GetEntitiesToRevoke(SessionId simulatingPlayer, AbsoluteEntityCell cell)
-        {
-            foreach (WorldEntity entity in GetEntitiesOfCell(cell))
-            {
-                if (playerService.Get<VisibleCellsProperty>(sessionId).CanSee(entity))
-                {
-                    continue;
-                }
-                if (!simulationOwnershipData.RevokeIfOwner(entity.Id, simulatingPlayer))
-                {
-                    continue;
-                }
-
-                yield return entity;
-            }
-        }
-    }
-
-    private IEnumerable<WorldEntity> GetSimulatableChildren(WorldEntity entity)
-    {
-        return entity.ChildEntities.OfType<WorldEntity>().Where(ShouldSimulateEntity);
-    }
-
-    private IEnumerable<WorldEntity> GetPlayerSimulatedEntities(SessionId simulatingPlayer, AbsoluteEntityCell cell)
-    {
-        foreach (WorldEntity entity in worldEntityManager.GetEntities(cell))
-        {
-            if (!playerService.Get<VisibleCellsProperty>(simulatingPlayer).CanSee(entity))
-            {
-                continue;
-            }
-            if (!ShouldSimulateEntity(entity))
-            {
-                continue;
-            }
-            if (!simulationOwnershipData.TryToAcquire(entity.Id, simulatingPlayer, DEFAULT_ENTITY_SIMULATION_LOCKTYPE))
+            if (!SimulationWhitelist.ShouldSimulateEntity(entity))
             {
                 continue;
             }
 
-            yield return entity;
-            foreach (WorldEntity child in GetSimulatableChildren(entity))
+            if (checkPlayerCanSee && !playerService.Get<VisibleCellsProperty>(sessionId).CanSee(entity))
             {
-                if (simulationOwnershipData.TryToAcquire(child.Id, simulatingPlayer, DEFAULT_ENTITY_SIMULATION_LOCKTYPE))
-                {
-                    yield return child;
-                }
+                continue;
+            }
+
+            foreach (SimulatedEntity simulatedEntity in TryAcquireEntity(sessionId, entity, propagate))
+            {
+                yield return simulatedEntity;
             }
         }
     }
 
-    public void BroadcastSimulationChanges(List<SimulatedEntity> ownershipChanges)
+    public IEnumerable<SimulatedEntity> TryAcquireEntity(SessionId sessionId, Entity entity, bool propagate, SimulationLockType simulationLockType = DEFAULT_ENTITY_SIMULATION_LOCKTYPE)
+    {
+        if (!simulationOwnershipData.TryAcquire(entity.Id, sessionId, simulationLockType))
+        {
+            yield break;
+        }
+
+        bool doesEntityMove = entity is WorldEntity worldEntity && SimulationWhitelist.ShouldSimulateEntityMovement(worldEntity);
+        yield return new SimulatedEntity(entity.Id, sessionId, doesEntityMove, simulationLockType);
+
+        if (propagate && SimulationWhitelist.ShouldPropagateSimulation(entity))
+        {
+            foreach (SimulatedEntity simulatedEntity in TryAcquireEntities(sessionId, entity.ChildEntities, false, propagate))
+            {
+                yield return simulatedEntity;
+            }
+        }
+    }
+
+    /// <returns>The successfully revoked simulated entities from the provided <paramref name="cell"/>.</returns>
+    public IEnumerable<WorldEntity> RevokeSimulatedCellEntities(SessionId simulatingSessionId, AbsoluteEntityCell cell)
+    {
+        return RevokeEntities(simulatingSessionId, worldEntityManager.EnumerateCellEntities(cell), true);
+    }
+
+    private IEnumerable<WorldEntity> RevokeEntities(SessionId simulatingSessionId, IEnumerable<WorldEntity> entities, bool checkCanPlayerSee)
+    {
+        foreach (WorldEntity worldEntity in entities)
+        {
+            if (checkCanPlayerSee && playerService.Get<VisibleCellsProperty>(simulatingSessionId).CanSee(worldEntity))
+            {
+                continue;
+            }
+            if (simulationOwnershipData.RevokeIfOwner(worldEntity.Id, simulatingSessionId))
+            {
+                yield return worldEntity;
+            }
+
+            if (!SimulationWhitelist.ShouldPropagateSimulation(worldEntity))
+            {
+                continue;
+            }
+
+            // PlayerSeeOutOfCell state might remain in a tiny time frame while player unloads cell, so we propagate without checking CanSee
+            foreach (WorldEntity childWorldEntity in RevokeEntities(simulatingSessionId, worldEntity.ChildEntities.OfType<WorldEntity>(), false))
+            {
+                yield return childWorldEntity;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Fills <paramref name="ownershipChanges"/> with ownership changes from revoking <paramref name="sessionId"/>'s simulated entities in <paramref name="removedCell"/>.
+    /// </summary>
+    public void RevokeAndReassignCellEntities(SessionId sessionId, AbsoluteEntityCell removedCell, List<SimulatedEntity> ownershipChanges)
+    {
+        // Revoke entities before providing them to AssignEntitiesToOtherPlayers, so that they're actually free when ownership is checked again in there
+        List<WorldEntity> revokedEntities = [.. RevokeSimulatedCellEntities(sessionId, removedCell)];
+        AssignEntitiesToOtherPlayers(sessionId, revokedEntities, ownershipChanges, true);
+    }
+
+    public async Task BroadcastSimulationChanges(List<SimulatedEntity> ownershipChanges)
     {
         if (ownershipChanges.Count > 0)
         {
             SimulationOwnershipChange ownershipChange = new(ownershipChanges);
-            packetSender.SendPacketToAllAsync(ownershipChange);
+            await packetSender.SendPacketToAllAsync(ownershipChange);
         }
     }
 
-    public bool TryAssignEntityToPlayer(Entity entity, SessionId sessionId, bool shouldEntityMove, [NotNullWhen(true)] out SimulatedEntity? simulatedEntity)
+    /// <summary>
+    /// Forcefully assign an entity to a player, revoking any previous ownership.
+    /// </summary>
+    public IEnumerable<SimulatedEntity> AssignEntityToPlayer(WorldEntity worldEntity, SessionId sessionId, bool propagate)
     {
-        if (simulationOwnershipData.TryToAcquire(entity.Id, sessionId, DEFAULT_ENTITY_SIMULATION_LOCKTYPE))
-        {
-            bool doesEntityMove = shouldEntityMove && entity is WorldEntity worldEntity && ShouldSimulateEntityMovement(worldEntity);
-            simulatedEntity = new(entity.Id, sessionId, doesEntityMove, DEFAULT_ENTITY_SIMULATION_LOCKTYPE);
-            return true;
-        }
-
-        simulatedEntity = null;
-        return false;
+        simulationOwnershipData.ForceAcquire(worldEntity.Id, sessionId, DEFAULT_ENTITY_SIMULATION_LOCKTYPE);
+        return TryAcquireEntity(sessionId, worldEntity, propagate);
     }
 
     public List<SimulatedEntity> AssignGlobalRootEntitiesAndGetData(SessionId sessionId)
     {
-        List<SimulatedEntity> simulatedEntities = new();
+        List<SimulatedEntity> simulatedEntities = [];
         foreach (GlobalRootEntity entity in worldEntityManager.GetGlobalRootEntities())
         {
-            simulationOwnershipData.TryToAcquire(entity.Id, sessionId, SimulationLockType.TRANSIENT);
+            simulationOwnershipData.TryAcquire(entity.Id, sessionId, SimulationLockType.TRANSIENT);
             if (!simulationOwnershipData.TryGetLock(entity.Id, out SimulationOwnershipData.PlayerLock playerLock))
             {
                 continue;
             }
-            bool doesEntityMove = ShouldSimulateEntityMovement(entity);
+            bool doesEntityMove = SimulationWhitelist.ShouldSimulateEntityMovement(entity);
             SimulatedEntity simulatedEntity = new(entity.Id, playerLock.SessionId, doesEntityMove, playerLock.LockType);
             simulatedEntities.Add(simulatedEntity);
         }
         return simulatedEntities;
     }
 
-    public bool TryAssignEntityToPlayers(IEnumerable<SessionId> sessions, Entity entity, [NotNullWhen(true)] out SimulatedEntity? simulatedEntity)
+    public bool TryAssignEntityToPlayers(IEnumerable<SessionId> sessionIds, Entity entity, bool propagate, [NotNullWhen(true)] out List<SimulatedEntity>? simulatedEntities)
     {
         NitroxId id = entity.Id;
 
-        foreach (SessionId sessionId in sessions)
+        foreach (SessionId sessionId in sessionIds)
         {
-            if (playerService.Get<VisibleCellsProperty>(sessionId).CanSee(entity) && simulationOwnershipData.TryToAcquire(id, sessionId, DEFAULT_ENTITY_SIMULATION_LOCKTYPE))
+            if (!playerService.Get<VisibleCellsProperty>(sessionId).CanSee(entity))
             {
-                bool doesEntityMove = entity is WorldEntity worldEntity && ShouldSimulateEntityMovement(worldEntity);
-
-                logger.ZLogTrace($"Player {playerService.Get<NameProperty>(sessionId).Value} has taken over simulating {id}");
-                simulatedEntity = new(id, sessionId, doesEntityMove, DEFAULT_ENTITY_SIMULATION_LOCKTYPE);
-                return true;
+                continue;
             }
+
+            simulatedEntities = [.. TryAcquireEntity(sessionId, entity, false)];
+            if (simulatedEntities.Count == 0)
+            {
+                continue;
+            }
+
+            if (propagate && SimulationWhitelist.ShouldPropagateSimulation(entity))
+            {
+                foreach (Entity childEntity in entity.ChildEntities)
+                {
+                    simulatedEntities.AddRange(TryAcquireEntity(sessionId, childEntity, false));
+                }
+            }
+
+            logger.ZLogTrace($"Player {playerService.Get<NameProperty>(sessionId).Value} has taken over simulating {id}");
+            return true;
+
         }
 
-        simulatedEntity = null;
+        simulatedEntities = null;
         return false;
-    }
-
-    public bool ShouldSimulateEntity(WorldEntity entity)
-    {
-        return SimulationWhitelist.UtilityWhitelist.Contains(entity.TechType) || ShouldSimulateEntityMovement(entity);
-    }
-
-    public bool ShouldSimulateEntityMovement(WorldEntity entity)
-    {
-        return !entity.SpawnedByServer || SimulationWhitelist.MovementWhitelist.Contains(entity.TechType);
     }
 
     public bool ShouldSimulateEntityMovement(NitroxId entityId)
     {
-        return entityRegistry.TryGetEntityById(entityId, out WorldEntity worldEntity) && ShouldSimulateEntityMovement(worldEntity);
+        return entityRegistry.TryGetEntityById(entityId, out WorldEntity worldEntity) && SimulationWhitelist.ShouldSimulateEntityMovement(worldEntity);
     }
 
     public void EntityDestroyed(NitroxId id)
@@ -193,24 +205,50 @@ internal sealed class EntitySimulation(IPacketSender packetSender, EntityRegistr
 
     private List<SimulatedEntity> CalculateSimulationChangesFromPlayerDisconnect(SessionId sessionId)
     {
-        List<SimulatedEntity> ownershipChanges = new();
+        List<SimulatedEntity> ownershipChanges = [];
 
         List<NitroxId> revokedEntityIds = simulationOwnershipData.RevokeAllForOwner(sessionId);
         List<Entity> revokedEntities = entityRegistry.GetEntities(revokedEntityIds);
 
-        AssignEntitiesToOtherPlayers(sessionId, revokedEntities, ownershipChanges);
+        AssignEntitiesToOtherPlayers(sessionId, revokedEntities, ownershipChanges, false);
 
         return ownershipChanges;
     }
 
-    private void AssignEntitiesToOtherPlayers(SessionId oldSessionId, IEnumerable<Entity> entities, List<SimulatedEntity> ownershipChanges)
+    public void AssignEntitiesToOtherPlayers(SessionId oldSessionId, IEnumerable<Entity> entities, List<SimulatedEntity> ownershipChanges, bool propagate)
     {
+        // In case the enumerator can be counted (e.g. a list)
+        if (entities.TryGetNonEnumeratedCount(out int count))
+        {
+            ownershipChanges.EnsureCapacity(ownershipChanges.Count + count);
+        }
+
+        // TODO: (optional) Find out if ordering the otherPlayers by distance to the previous simulator improves performance (ascending)
         SessionId[] otherPlayers = playerService.GetSessionsExcept(oldSessionId).ToArray();
         foreach (Entity entity in entities)
         {
-            if (TryAssignEntityToPlayers(otherPlayers, entity, out SimulatedEntity simulatedEntity))
+            // Skip already-reassigned children
+            if (propagate && simulationOwnershipData.GetSessionIdForLock(entity.Id) != null)
             {
-                ownershipChanges.Add(simulatedEntity);
+                continue;
+            }
+
+            if (TryAssignEntityToPlayers(otherPlayers, entity, propagate, out List<SimulatedEntity> simulatedEntities))
+            {
+                ownershipChanges.AddRange(simulatedEntities);
+                continue;
+            }
+
+            ownershipChanges.Add(new(entity.Id, (SessionId)SessionId.SERVER_ID, false, SimulationLockType.TRANSIENT));
+            if (propagate && SimulationWhitelist.ShouldPropagateSimulation(entity))
+            {
+                foreach (Entity childEntity in entity.ChildEntities)
+                {
+                    if (simulationOwnershipData.GetSessionIdForLock(childEntity.Id) == null)
+                    {
+                        ownershipChanges.Add(new(childEntity.Id, (SessionId)SessionId.SERVER_ID, false, SimulationLockType.TRANSIENT));
+                    }
+                }
             }
         }
     }

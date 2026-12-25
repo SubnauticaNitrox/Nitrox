@@ -6,9 +6,17 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 internal sealed class SimulationOwnershipData
 {
-    private readonly Dictionary<NitroxId, PlayerLock> playerLocksById = [];
+    private readonly Dictionary<NitroxId, PlayerLock> playerLocksById = new();
 
-    public bool TryToAcquire(NitroxId id, SessionId sessionId, SimulationLockType requestedLock)
+    public void ForceAcquire(NitroxId entityId, SessionId sessionId, SimulationLockType requestedLock)
+    {
+        lock (playerLocksById)
+        {
+            playerLocksById[entityId] = new PlayerLock(sessionId, requestedLock);
+        }
+    }
+
+    public bool TryAcquire(NitroxId id, SessionId sessionId, SimulationLockType requestedLock)
     {
         lock (playerLocksById)
         {

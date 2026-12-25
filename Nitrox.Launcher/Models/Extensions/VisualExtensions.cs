@@ -1,8 +1,8 @@
 using System;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Nitrox.Launcher.Models.Design;
-using Nitrox.Model.Platforms.OS.Windows;
 
 namespace Nitrox.Launcher.Models.Extensions;
 
@@ -31,15 +31,10 @@ public static class VisualExtensions
         }
         else if (OperatingSystem.IsWindows())
         {
-            window.WindowDecorations = WindowDecorations.None;
-
-            nint? windowHandle = window.TryGetPlatformHandle()?.Handle;
-            if (!windowHandle.HasValue)
-            {
-                return;
-            }
-
-            WindowsApi.EnableDefaultWindowAnimations(windowHandle.Value, window.CanResize);
+            window.WindowDecorations = WindowDecorations.Full;
+            window.ExtendClientAreaToDecorationsHint = true;
+            window.ExtendClientAreaTitleBarHeightHint = 28;
+            WindowDrawnDecorations.SetTitleBarDecorations(window, TitleBarDecorations.None);
         }
     }
 

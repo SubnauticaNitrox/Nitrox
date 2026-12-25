@@ -1,21 +1,13 @@
 using System.Collections;
 using Nitrox.Model.DataStructures;
-using NitroxClient.MonoBehaviours;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using NitroxClient.MonoBehaviours;
 using UnityEngine;
-using UWE;
 
 namespace NitroxClient.GameLogic.Spawning.WorldEntities;
 
 public class GeyserWorldEntitySpawner : IWorldEntitySpawner, IWorldEntitySyncSpawner
 {
-    private readonly Entities entities;
-
-    public GeyserWorldEntitySpawner(Entities entities)
-    {
-        this.entities = entities;
-    }
-
     public IEnumerator SpawnAsync(WorldEntity entity, Optional<GameObject> parent, EntityCell cellRoot, TaskResult<Optional<GameObject>> result)
     {
         if (entity is not GeyserWorldEntity geyserWorldEntity)
@@ -92,14 +84,6 @@ public class GeyserWorldEntitySpawner : IWorldEntitySpawner, IWorldEntitySyncSpa
         transform.localScale = geyserEntity.Transform.LocalScale.ToUnity();
         transform.SetParent(cellRoot.liveRoot.transform);
 
-        // To ensure Geyser.Start() happens first, we delay our code by a frame
-        CoroutineHost.StartCoroutine(DelayedGeyserSetup(geyserEntity, geyser));
-    }
-
-    private static IEnumerator DelayedGeyserSetup(GeyserWorldEntity geyserEntity, Geyser geyser)
-    {
-        // Delay by an entire frame
-        yield return null;
         geyser.gameObject.EnsureComponent<NitroxGeyser>().Initialize(geyserEntity, geyser);
     }
 }

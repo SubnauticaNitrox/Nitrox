@@ -8,6 +8,8 @@ namespace Nitrox.Model.Extensions;
 
 public static class StringExtensions
 {
+    private static readonly char[] newLineChars = "\r\n".ToCharArray();
+
     /// <summary>
     ///     Gets the arguments passed to a command, given its name.
     /// </summary>
@@ -50,6 +52,17 @@ public static class StringExtensions
         }
 
         public int ToMd5HashedInt32() => BitConverter.ToInt32(self.ToMd5Hash(), 0);
+
+        public string EncodeNewLines() => self.Replace("\r", "\\r").Replace("\n", "\\n");
+
+        /// <summary>
+        ///     True if string contains carriage-return or newline feed characters.
+        /// </summary>
+        public bool ContainsNewLines() => self.IndexOfAny(newLineChars) >= 0;
+
+        public string[] SplitOnNewLines() => self.Split(newLineChars, StringSplitOptions.RemoveEmptyEntries);
+
+        public string TrimEndNewLines() => self.TrimEnd(newLineChars);
 
         /// <summary>
         ///     Returns with title-case words and optionally omitted digits.

@@ -153,7 +153,6 @@ internal sealed class WorldService : IHostedService
             Serializer.Serialize(Path.Combine(saveDir, $"GlobalRootData{FileEnding}"), persistedData.GlobalRootData);
             Serializer.Serialize(Path.Combine(saveDir, $"EntityData{FileEnding}"), persistedData.EntityData);
 
-            logger.ZLogInformation($"World state saved");
             return true;
         }
         catch (Exception ex)
@@ -321,7 +320,7 @@ internal sealed class WorldService : IHostedService
             // TODO: hacky code - see WorldEntityManager for more information.
             List<WorldEntity> worldEntities = entityRegistry.GetEntities<WorldEntity>();
             worldEntityManager.globalRootEntitiesById = entityRegistry.GetEntities<GlobalRootEntity>().ToDictionary(entity => entity.Id);
-            worldEntityManager.worldEntitiesByCell = worldEntities.Where(entity => entity is not GlobalRootEntity)
+            worldEntityManager.worldEntitiesByCell = worldEntities.Where(entity => entity is not GlobalRootEntity && entity.ParentId == null)
                                                                   .GroupBy(entity => entity.AbsoluteEntityCell)
                                                                   .ToDictionary(group => group.Key, group => group.ToDictionary(entity => entity.Id, entity => entity));
             batchEntitySpawner.SerializableParsedBatches = pWorldData.WorldData.ParsedBatchCells;

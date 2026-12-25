@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using NitroxClient.GameLogic.Spawning.Metadata;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using NitroxClient.GameLogic.Spawning.Metadata;
 
 namespace NitroxClient.GameLogic.Spawning.WorldEntities;
 
@@ -20,15 +20,14 @@ internal sealed class WorldEntitySpawnerResolver
 
     public WorldEntitySpawnerResolver(EntityMetadataManager entityMetadataManager, Entities entities, SimulationOwnership simulationOwnership)
     {
-        customSpawnersByTechType[TechType.Crash] = new CrashEntitySpawner();
         customSpawnersByTechType[TechType.Creepvine] = new CreepvineEntitySpawner(defaultEntitySpawner);
 
         prefabPlaceholderEntitySpawner = new PrefabPlaceholderEntitySpawner(defaultEntitySpawner);
-        placeholderGroupWorldEntitySpawner = new PlaceholderGroupWorldEntitySpawner(entities, this, defaultEntitySpawner, entityMetadataManager, prefabPlaceholderEntitySpawner);
+        placeholderGroupWorldEntitySpawner = new PlaceholderGroupWorldEntitySpawner(entities, this, prefabPlaceholderEntitySpawner);
         serializedWorldEntitySpawner = new SerializedWorldEntitySpawner();
-        geyserWorldEntitySpawner = new GeyserWorldEntitySpawner(entities);
+        geyserWorldEntitySpawner = new GeyserWorldEntitySpawner();
         reefbackChildEntitySpawner = new ReefbackChildEntitySpawner();
-        reefbackEntitySpawner = new ReefbackEntitySpawner(reefbackChildEntitySpawner);
+        reefbackEntitySpawner = new ReefbackEntitySpawner(reefbackChildEntitySpawner, entities);
         creatureRespawnEntitySpawner = new CreatureRespawnEntitySpawner(simulationOwnership);
     }
 

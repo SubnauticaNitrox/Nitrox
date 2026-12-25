@@ -20,29 +20,12 @@ public class CellRootEntity : WorldEntity
         // Constructor for serialization. Has to be "protected" for json serialization.
     }
 
-    public CellRootEntity(NitroxVector3 localPosition, NitroxQuaternion localRotation, NitroxVector3 scale, NitroxTechType techType, int level, string classId, bool spawnedByServer, NitroxId id)
-    {
-        Transform = new NitroxTransform(localPosition, localRotation, scale);
-        TechType = techType;
-        Id = id;
-        Level = level;
-        ClassId = classId;
-        SpawnedByServer = spawnedByServer;
-    }
+    public CellRootEntity(NitroxVector3 localPosition, NitroxQuaternion localRotation, NitroxVector3 scale, NitroxTechType techType, int level, string classId, bool spawnedByServer, NitroxId id) :
+        base(localPosition, localRotation, scale, techType, level, classId, spawnedByServer, id, null) { }
 
     /// <remarks>Used for deserialization</remarks>
-    public CellRootEntity(NitroxTransform transform, int level, string classId, bool spawnedByServer, NitroxId id, NitroxTechType techType, EntityMetadata metadata, NitroxId parentId, List<Entity> childEntities)
-    {
-        Id = id;
-        TechType = techType;
-        Metadata = metadata;
-        ParentId = parentId;
-        Transform = transform;
-        ChildEntities = childEntities;
-        Level = level;
-        ClassId = classId;
-        SpawnedByServer = spawnedByServer;
-    }
+    public CellRootEntity(NitroxTransform transform, int level, string classId, bool spawnedByServer, NitroxId id, NitroxTechType techType, EntityMetadata metadata, NitroxId parentId, List<Entity> childEntities) :
+        base(transform, level, classId, spawnedByServer, id, techType, metadata, parentId, childEntities) { }
 
     public override string ToString()
     {

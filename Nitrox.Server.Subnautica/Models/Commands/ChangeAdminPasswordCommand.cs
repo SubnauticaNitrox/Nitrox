@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using Nitrox.Model.Configuration.Validators;
 using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Server.Subnautica.Models.Commands.Core;
 
@@ -11,7 +12,7 @@ internal sealed class ChangeAdminPasswordCommand(IOptions<SubnauticaServerOption
     private readonly ILogger<ChangeAdminPasswordCommand> logger = logger;
 
     [Description("Changes admin password")]
-    public Task Execute(ICommandContext context, string newPassword)
+    public Task Execute(ICommandContext context, [SingleLine] string newPassword)
     {
         options.Value.AdminPassword = newPassword;
         logger.ZLogInformation($"Admin password changed to '{newPassword:@Password}'");

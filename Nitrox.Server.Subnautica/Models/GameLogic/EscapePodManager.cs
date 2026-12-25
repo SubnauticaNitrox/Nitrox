@@ -17,7 +17,7 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 internal class EscapePodManager(PlayerService playerService, RandomFactory randomFactory, EntityRegistry entityRegistry, RandomStartResource randomStartResource, IPacketSender packetSender, IOptions<SubnauticaServerOptions> options)
 {
-    private const int PLAYERS_PER_ESCAPEPOD = 50;
+    private const int PLAYERS_PER_ESCAPEPOD = 100;
 
     private readonly PlayerService playerService = playerService;
     private readonly EntityRegistry entityRegistry = entityRegistry;
@@ -35,15 +35,17 @@ internal class EscapePodManager(PlayerService playerService, RandomFactory rando
             return (podEntity.Id, null);
         }
 
+        EscapePodEntity? newlyCreatedPod = null;
         if (!HasEmptySlot(podForNextPlayer))
         {
             podForNextPlayer = await CreateNewEscapePodAsync();
+            newlyCreatedPod = podForNextPlayer;
         }
 
         podForNextPlayer.Players.Add(playerId);
         escapePodsByPlayerId[playerId] = podForNextPlayer;
 
-        return (podForNextPlayer.Id, podForNextPlayer);
+        return (podForNextPlayer.Id, newlyCreatedPod);
     }
 
     private async Task<EscapePodEntity> CreateNewEscapePodAsync()

@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using Nitrox.Model.Configuration.Validators;
 using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Server.Subnautica.Models.Commands.Core;
 using Nitrox.Server.Subnautica.Models.PlayerProperties;
@@ -14,7 +15,7 @@ internal sealed class LoginCommand(PlayerService playerService, IOptions<Subnaut
     private readonly IOptions<SubnauticaServerOptions> optionsProvider = optionsProvider;
 
     [Description("Log in to server as admin (requires password)")]
-    public async Task Execute(ICommandContext context, [Description("The admin password for the server")] string adminPassword)
+    public async Task Execute(ICommandContext context, [Description("The admin password for the server")] [SingleLine] string adminPassword)
     {
         string activePassword = optionsProvider.Value.AdminPassword;
         if (string.IsNullOrWhiteSpace(activePassword))

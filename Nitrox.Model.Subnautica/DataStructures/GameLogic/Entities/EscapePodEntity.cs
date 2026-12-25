@@ -30,13 +30,17 @@ public class EscapePodEntity : GlobalRootEntity
         Players = [];
         Level = 0;
         TechType = new NitroxTechType("EscapePod");
+        // Set to true to prevent movement simulation
         SpawnedByServer = true;
         ChildEntities = [];
     }
 
-    /// <remarks>Used for deserialization</remarks>
+    /// <remarks>
+    /// Used for deserialization.
+    /// <see cref="WorldEntity.SpawnedByServer"/> is set to true to prevent movement simulation
+    /// </remarks>
     public EscapePodEntity(List<PeerId> players, NitroxTransform transform, int level, string classId, bool spawnedByServer, NitroxId id, NitroxTechType techType, EntityMetadata metadata, NitroxId parentId, List<Entity> childEntities) :
-        base(transform, level, classId, spawnedByServer, id, techType, metadata, parentId, childEntities)
+        base(transform, level, classId, true, id, techType, metadata, parentId, childEntities)
     {
         Players = players;
     }

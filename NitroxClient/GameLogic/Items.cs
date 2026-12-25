@@ -6,6 +6,7 @@ using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
+using Nitrox.Model.Subnautica.Helper;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.GameLogic.Helper;
@@ -21,6 +22,7 @@ public class Items
     private readonly Entities entities;
     public static GameObject? PickingUpObject { get; private set; }
     private readonly EntityMetadataManager entityMetadataManager;
+    private readonly SimulationOwnership simulationOwnership;
 
     /// <summary>
     /// Whether or not <see cref="Inventory.Pickup"/> or a similar method is running (if greater than 0).
@@ -29,11 +31,12 @@ public class Items
 
     public int PickingUpCount;
 
-    public Items(IPacketSender packetSender, Entities entities, EntityMetadataManager entityMetadataManager)
+    public Items(IPacketSender packetSender, Entities entities, EntityMetadataManager entityMetadataManager, SimulationOwnership simulationOwnership)
     {
         this.packetSender = packetSender;
         this.entities = entities;
         this.entityMetadataManager = entityMetadataManager;
+        this.simulationOwnership = simulationOwnership;
     }
 
     public void PickedUpByPlayer(GameObject gameObject, TechType techType)
@@ -126,41 +129,67 @@ public class Items
             // therefore, the packet will be redirected to everyone
             droppedItem = new GlobalRootEntity(gameObject.transform.ToLocalDto(), level, classId, true, id, techType.Value.ToDto(), metadata.OrNull(), parentId, childrenEntities);
         }
-        else if (gameObject.TryGetComponent(out OxygenPipe oxygenPipe))
-        {
-            // We can't spawn an OxygenPipe without its parent and root
-            // Dropped patch is called in OxygenPipe.PlaceInWorld which is why OxygenPipe.ghostModel is valid
-            IPipeConnection parentConnection = OxygenPipe.ghostModel.GetParent();
-            if (parentConnection == null || !parentConnection.GetGameObject() ||
-                !parentConnection.GetGameObject().TryGetNitroxId(out NitroxId parentPipeId))
-            {
-                Log.Error($"Couldn't find a valid reference to the OxygenPipe's parent pipe");
-                return;
-            }
-            IPipeConnection rootConnection = parentConnection.GetRoot();
-            if (rootConnection == null || !rootConnection.GetGameObject() ||
-                !rootConnection.GetGameObject().TryGetNitroxId(out NitroxId rootPipeId))
-            {
-                Log.Error($"Couldn't find a valid reference to the OxygenPipe's root pipe");
-                return;
-            }
-
-            // Updating the local pipe's references to replace the UniqueIdentifier's id by their NitroxEntity's id
-            oxygenPipe.rootPipeUID = rootPipeId.ToString();
-            oxygenPipe.parentPipeUID = parentPipeId.ToString();
-
-            droppedItem = new OxygenPipeEntity(gameObject.transform.ToWorldDto(), level, classId, true, id, techType.Value.ToDto(), metadata.OrNull(), null,
-                                              childrenEntities, parentPipeId, rootPipeId, parentConnection.GetAttachPoint().ToDto());
-        }
         else
         {
             // Generic case
             droppedItem = new(gameObject.transform.ToWorldDto(), level, classId, false, id, techType.Value.ToDto(), metadata.OrNull(), null, childrenEntities);
         }
 
-        if (packetSender.Send(new EntitySpawnedByClient(droppedItem, true)))
+        bool changesPosition = SimulationWhitelist.ShouldSimulateEntityMovement(droppedItem);
+        simulationOwnership.TakeOwnership(id, SimulationLockType.TRANSIENT, changesPosition);
+        if (packetSender.Send(new EntitySpawnedByClient(droppedItem, true, true)))
         {
             Log.Debug($"Dropping item: {droppedItem}");
+        }
+    }
+
+    /// <summary>
+    /// Handles an <see cref="OxygenPipe"/> connected to a pipe network via <c>OxygenPipe.PlaceInWorld</c>.
+    /// Normal drops from inventory go through <see cref="Dropped"/> as a generic <see cref="WorldEntity"/>.
+    /// </summary>
+    public void OxygenPipePlaced(OxygenPipe oxygenPipe)
+    {
+        GameObject gameObject = oxygenPipe.gameObject;
+
+        IPipeConnection parentConnection = oxygenPipe.GetParent();
+        if (parentConnection == null || !parentConnection.GetGameObject() ||
+            !parentConnection.GetGameObject().TryGetNitroxId(out NitroxId parentPipeId))
+        {
+            Log.Error($"Couldn't find a valid reference to the OxygenPipe's parent pipe");
+            return;
+        }
+        IPipeConnection rootConnection = oxygenPipe.GetRoot();
+        if (rootConnection == null || !rootConnection.GetGameObject() ||
+            !rootConnection.GetGameObject().TryGetNitroxId(out NitroxId rootPipeId))
+        {
+            Log.Error($"Couldn't find a valid reference to the OxygenPipe's root pipe");
+            return;
+        }
+
+        PrefabIdentifier prefabIdentifier = gameObject.GetComponent<PrefabIdentifier>();
+        if (!prefabIdentifier)
+        {
+            Log.Error($"[{nameof(Items)}] Cannot sync placed oxygen pipe '{gameObject.name}': missing PrefabIdentifier");
+            return;
+        }
+
+        NitroxId id = NitroxEntity.GetIdOrGenerateNew(gameObject);
+        Optional<EntityMetadata> metadata = entityMetadataManager.Extract(gameObject);
+        string classId = prefabIdentifier.ClassId;
+        int level = gameObject.TryGetComponent(out LargeWorldEntity largeWorldEntity) ? (int)largeWorldEntity.cellLevel : 0;
+        TechType techType = CraftData.GetTechType(gameObject);
+        List<Entity> childrenEntities = [.. GetPrefabChildren(gameObject, id, entityMetadataManager)];
+
+        // Updating the local pipe's references to replace the UniqueIdentifier's id by their NitroxEntity's id
+        oxygenPipe.rootPipeUID = rootPipeId.ToString();
+        oxygenPipe.parentPipeUID = parentPipeId.ToString();
+
+        OxygenPipeEntity pipeEntity = new(gameObject.transform.ToWorldDto(), level, classId, true, id, techType.ToDto(), metadata.OrNull(), null,
+                                          childrenEntities, parentPipeId, rootPipeId, parentConnection.GetAttachPoint().ToDto());
+
+        if (packetSender.Send(new EntitySpawnedByClient(pipeEntity, true, true)))
+        {
+            Log.Debug($"Placed oxygen pipe: {pipeEntity}");
         }
     }
 
@@ -246,7 +275,7 @@ public class Items
 
         // We want to remove any remote tracking immediately on pickup as it can cause weird behavior like holding a ghost item still in the world.
         RemoveAnyRemoteControl(gameObject);
-        EntityPositionBroadcaster.StopWatchingEntity(inventoryItemEntity.Id);
+        EntityPositionBroadcaster.Instance.StopWatchingEntity(inventoryItemEntity.Id);
 
         return inventoryItemEntity;
     }

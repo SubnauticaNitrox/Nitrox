@@ -8,7 +8,7 @@ namespace Nitrox.Server.Subnautica.Models.PlayerProperties.Connected;
 /// </summary>
 internal sealed class EntityProperty : IConnectedPlayerProperty<PlayerEntity, EntityProperty>
 {
-    public PlayerEntity Value
+    public PlayerEntity? Value
     {
         get => Interlocked.CompareExchange(ref field, null, null);
         set => Interlocked.Exchange(ref field, value);

@@ -3,12 +3,13 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
+using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.Helper;
+using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication;
 using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours;
-using Nitrox.Model.DataStructures;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
-using Nitrox.Model.Subnautica.Packets;
 using NitroxPatcher.PatternMatching;
 using UnityEngine;
 
@@ -46,7 +47,10 @@ public sealed partial class CyclopsDestructionEvent_SpawnLootAsync_Patch : Nitro
         Pickupable pickupable = gameObject.GetComponent<Pickupable>();
 
         WorldEntity lootEntity = new(gameObject.transform.ToWorldDto(), (int)largeWorldEntity.cellLevel, prefabIdentifier.classId, false, lootId, pickupable.GetTechType().ToDto(), null, null, []);
-        Resolve<Entities>().BroadcastEntitySpawnedByClient(lootEntity);
+
+        bool changesPosition = SimulationWhitelist.ShouldSimulateEntityMovement(lootEntity);
+        Resolve<SimulationOwnership>().TakeOwnership(lootId, SimulationLockType.TRANSIENT, changesPosition);
+        Resolve<Entities>().BroadcastEntitySpawnedByClient(lootEntity, false, true);
     }
 
     public static int TrampolineCallback(int originalIndex)

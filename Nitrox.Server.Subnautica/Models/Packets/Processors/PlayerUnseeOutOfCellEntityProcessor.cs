@@ -1,5 +1,9 @@
+using System.Collections.Generic;
+using System.Linq;
+using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.Subnautica.Helper;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
@@ -34,15 +38,27 @@ internal sealed class PlayerUnseeOutOfCellEntityProcessor(SimulationOwnershipDat
         {
             return;
         }
-
-        if (entitySimulation.TryAssignEntityToPlayers(playerService.GetSessionsExcept(context.Sender), entity, out SimulatedEntity simulatedEntity))
+        List<NitroxId> droppedEntityIds = [packet.EntityId];
+        if (SimulationWhitelist.ShouldPropagateSimulation(entity))
         {
-            entitySimulation.BroadcastSimulationChanges([simulatedEntity]);
+            foreach (Entity childEntity in entity.ChildEntities)
+            {
+                if (simulationOwnershipData.RevokeIfOwner(childEntity.Id, context.Sender))
+                {
+                    droppedEntityIds.Add(childEntity.Id);
+                }
+            }
+        }
+
+        SessionId[] otherPlayers = playerService.GetSessionsExcept(context.Sender).ToArray();
+        if (entitySimulation.TryAssignEntityToPlayers(otherPlayers, entity, true, out List<SimulatedEntity> simulatedEntities))
+        {
+            await entitySimulation.BroadcastSimulationChanges(simulatedEntities);
         }
         else
         {
             // No player has taken simulation on the entity
-            await context.SendToAllAsync(new DropSimulationOwnership(packet.EntityId));
+            await context.SendToAllAsync(new DropSimulationOwnership(droppedEntityIds));
         }
     }
 }

@@ -9,7 +9,7 @@ public sealed partial class Pickupable_Drop_Patch : NitroxPatch, IDynamicPatch
 
     public static void Postfix(Pickupable __instance)
     {
-        if (PlaceTool_Place_Patch.RunningThisFrame)
+        if (PlaceTool_Place_Patch.Running || OxygenPipe_PlaceInWorld_Patch.Running)
         {
             return;
         }

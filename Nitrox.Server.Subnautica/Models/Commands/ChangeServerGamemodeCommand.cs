@@ -23,9 +23,9 @@ internal sealed class ChangeServerGamemodeCommand(PlayerService playerService, I
         }
 
         serverConfig.Value.GameMode = newGameMode;
-        foreach ((SessionId _, GameModeProperty property) in playerService.GetAll<GameModeProperty>())
+        foreach ((SessionId _, GameModeProperty prop) in playerService.GetAll<GameModeProperty>())
         {
-            property.Value = newGameMode;
+            prop.Value = newGameMode;
         }
         await context.SendToAllAsync(GameModeChanged.ForAllPlayers(newGameMode));
         await context.SendToAllAsync($"Server gamemode changed to \"{newGameMode}\" by {context.OriginName}");

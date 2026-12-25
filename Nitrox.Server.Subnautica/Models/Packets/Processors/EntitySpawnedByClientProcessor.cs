@@ -1,7 +1,9 @@
+using System.Collections.Generic;
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Server.Subnautica.Models.PlayerProperties.Connected;
@@ -25,24 +27,26 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerService playerService
         // may have an item in their inventory (that the registry knows about) then wants to spawn it into the world.
         entityRegistry.AddOrUpdate(entity);
 
-        SimulatedEntity simulatedEntity = null;
+        List<SimulatedEntity> simulatedEntities = null;
         if (entity is WorldEntity worldEntity)
         {
             worldEntityManager.TrackEntityInTheWorld(worldEntity);
-        }
 
-        if (packet.RequireSimulation && entitySimulation.TryAssignEntityToPlayer(entity, context.Sender, true, out simulatedEntity))
-        {
-            SimulationOwnershipChange ownershipChangePacket = new(simulatedEntity);
-            await context.SendToAllAsync(ownershipChangePacket);
-        }
-
-        SpawnEntities spawnEntities = new(entity, simulatedEntity, packet.RequireRespawn);
-        foreach (SessionId player in playerService.GetSessionsExcept(context.Sender))
-        {
-            if (playerService.Get<VisibleCellsProperty>(player).CanSee(entity))
+            if (packet.RequireSimulation)
             {
-                await context.SendAsync(spawnEntities, player);
+                simulatedEntities = [.. entitySimulation.AssignEntityToPlayer(worldEntity, context.Sender, true)];
+                SimulationOwnershipChange ownershipChangePacket = new(simulatedEntities);
+                await context.SendToAllAsync(ownershipChangePacket);
+            }
+        }
+
+        SpawnEntities spawnEntities = new(entity, simulatedEntities, packet.RequireRespawn);
+        foreach (SessionId sessionId in playerService.EnumerateSessionIds())
+        {
+            bool isOtherPlayer = sessionId != context.Sender;
+            if (isOtherPlayer && playerService.Get<VisibleCellsProperty>(sessionId).CanSee(entity))
+            {
+                await context.SendAsync(spawnEntities, sessionId);
             }
         }
     }

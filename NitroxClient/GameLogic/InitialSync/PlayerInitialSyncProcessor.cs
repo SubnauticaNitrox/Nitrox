@@ -1,11 +1,10 @@
-using System.Collections;
 using System.Collections.Generic;
 using System.Text;
-using NitroxClient.GameLogic.InitialSync.Abstract;
-using NitroxClient.MonoBehaviours;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using NitroxClient.GameLogic.InitialSync.Abstract;
+using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic.InitialSync;
@@ -19,21 +18,19 @@ namespace NitroxClient.GameLogic.InitialSync;
 /// </remarks>
 public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
 {
-    private readonly Items item;
-    private readonly ItemContainers itemContainers;
     private readonly LocalPlayer localPlayer;
 
-    public PlayerInitialSyncProcessor(Items item, ItemContainers itemContainers, LocalPlayer localPlayer)
+    public PlayerInitialSyncProcessor(LocalPlayer localPlayer)
     {
-        this.item = item;
-        this.itemContainers = itemContainers;
         this.localPlayer = localPlayer;
+
+        AddDependency<ClockSyncInitialSyncProcessor>();
+        AddDependency<PrefabLoadInitialSyncProcessor>();
 
         AddStep(sync => SetupEscapePod(sync.FirstTimeConnecting));
         AddStep(sync => SetPlayerPermissions(sync.Permissions));
         AddStep(sync => SetPlayerIntroCinematicMode(sync.IntroCinematicMode));
         AddStep(sync => SetPlayerGameObjectId(sync.PlayerGameObjectId));
-        AddStep(sync => AddStartingItemsToPlayer(sync.FirstTimeConnecting));
         AddStep(sync => SetPlayerStats(sync.PlayerStatsData));
         AddStep(sync => SetUsedItems(sync.UsedItems));
         AddStep(sync => SetPlayerGameMode(sync.GameMode));
@@ -78,29 +75,6 @@ public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
             if (cinematicController)
             {
                 cinematicController.Initialize();
-            }
-        }
-    }
-
-    private IEnumerator AddStartingItemsToPlayer(bool firstTimeConnecting)
-    {
-        if (firstTimeConnecting)
-        {
-            if (!Player.main.TryGetIdOrWarn(out NitroxId localPlayerId))
-            {
-                yield break;
-            }
-
-            foreach (TechType techType in LootSpawner.main.GetEscapePodStorageTechTypes())
-            {
-                TaskResult<GameObject> result = new();
-                yield return CraftData.InstantiateFromPrefabAsync(techType, result);
-                GameObject gameObject = result.Get();
-                Pickupable pickupable = gameObject.GetComponent<Pickupable>();
-                pickupable.Initialize();
-
-                item.PickedUpByPlayer(gameObject, techType);
-                itemContainers.AddItem(gameObject, localPlayerId);
             }
         }
     }
@@ -170,10 +144,5 @@ public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
             cheatsEnabled.Append(" fastGrow");
         }
         Log.InGame(cheatsEnabled.ToString());
-    }
-
-    private void SetPlayerMarkDeathPointsWithBeacon(bool markDeathPointsWithBeacon)
-    {
-        localPlayer.MarkDeathPointsWithBeacon = markDeathPointsWithBeacon;
     }
 }

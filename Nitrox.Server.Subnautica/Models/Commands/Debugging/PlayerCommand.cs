@@ -33,7 +33,7 @@ internal sealed class PlayerCommand(SimulationOwnershipData simulationOwnership,
         foreach (AbsoluteEntityCell visibleCell in visibleCells)
         {
             string simulatedEntities = "";
-            foreach (WorldEntity worldEntity in entityManager.GetEntities(visibleCell))
+            foreach (WorldEntity worldEntity in entityManager.EnumerateCellEntities(visibleCell))
             {
                 if (simulationOwnership.TryGetLock(worldEntity.Id, out SimulationOwnershipData.PlayerLock playerLock) &&
                     playerLock.SessionId == selectedPlayer)
