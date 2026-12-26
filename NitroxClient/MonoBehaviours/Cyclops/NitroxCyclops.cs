@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using NitroxClient.GameLogic;
 using NitroxClient.GameLogic.PlayerLogic;
 using NitroxClient.GameLogic.PlayerLogic.PlayerModel.Abstract;
+using NitroxClient.MonoBehaviours.Vehicles;
 using UnityEngine;
 
 namespace NitroxClient.MonoBehaviours.Cyclops;
@@ -23,20 +24,25 @@ public class NitroxCyclops : MonoBehaviour
 
     public static readonly Dictionary<NitroxCyclops, float> ScaledNoiseByCyclops = [];
 
+    public void Awake()
+    {
+        cyclopsNoiseManager = GetComponent<CyclopsNoiseManager>();
+        rigidbody = GetComponent<Rigidbody>();
+        stabilizer = GetComponent<Stabilizer>();
+        subRoot = GetComponent<SubRoot>();
+        worldForces = GetComponent<WorldForces>();
+    }
+
     public void Start()
     {
         cyclopsMotor = Player.mainObject.GetComponent<CyclopsMotor>();
-        subRoot = GetComponent<SubRoot>();
-        rigidbody = GetComponent<Rigidbody>();
-        worldForces = GetComponent<WorldForces>();
-        stabilizer = GetComponent<Stabilizer>();
-        cyclopsNoiseManager = GetComponent<CyclopsNoiseManager>();
 
-        UWE.Utils.SetIsKinematicAndUpdateInterpolation(rigidbody, false, true);
+        bool isReceiving = TryGetComponent(out CyclopsMovementReplicator _);
+        UWE.Utils.SetIsKinematicAndUpdateInterpolation(rigidbody, isReceiving, true);
 
         WorkaroundColliders();
 
-        ScaledNoiseByCyclops.Add(this, 0f);
+        ScaledNoiseByCyclops[this] = 0f;
     }
 
     public void Update()
@@ -62,7 +68,7 @@ public class NitroxCyclops : MonoBehaviour
         {
             Player.main.SetCurrentSub(null);
         }
- 
+
         foreach (RemotePlayerIdentifier remotePlayerIdentifier in GetComponentsInChildren<RemotePlayerIdentifier>(true))
         {
             remotePlayerIdentifier.RemotePlayer.ResetStates();
@@ -91,7 +97,7 @@ public class NitroxCyclops : MonoBehaviour
     {
         RemovePawnForPlayer(this.Resolve<ILocalNitroxPlayer>());
         Player.main.transform.parent = null;
-        Player.main.transform.rotation = Quaternion.identity;
+        Player.main.transform.rotation = Quaternion.Euler(0f, Player.main.transform.eulerAngles.y, 0f);
         cyclopsMotor.ToggleCyclopsMotor(false);
         cyclopsMotor.Pawn = null;
 
@@ -150,21 +156,51 @@ public class NitroxCyclops : MonoBehaviour
 
     public void SetBroadcasting()
     {
+        UWE.Utils.SetIsKinematicAndUpdateInterpolation(rigidbody, false, true);
         worldForces.enabled = true;
         stabilizer.stabilizerEnabled = true;
     }
 
     public void SetReceiving()
     {
+        UWE.Utils.SetIsKinematicAndUpdateInterpolation(rigidbody, true, true);
         worldForces.enabled = false;
         stabilizer.stabilizerEnabled = false;
+    }
+
+    public void SetVehicleCollisionsIgnored(Vehicle vehicle, bool ignored)
+    {
+        if (!vehicle)
+        {
+            return;
+        }
+
+        Collider[] cyclopsColliders = GetComponentsInChildren<Collider>(false);
+        Collider[] vehicleColliders = vehicle.GetComponentsInChildren<Collider>(false);
+
+        foreach (Collider cyclopsCollider in cyclopsColliders)
+        {
+            // Keep trigger colliders (e.g. LaunchbayAreaEnter/Exit) active so the bay doors still react to remote vehicles
+            if (!cyclopsCollider.enabled || cyclopsCollider.isTrigger)
+            {
+                continue;
+            }
+            foreach (Collider vehicleCollider in vehicleColliders)
+            {
+                if (!vehicleCollider.enabled || vehicleCollider.isTrigger)
+                {
+                    continue;
+                }
+                Physics.IgnoreCollision(cyclopsCollider, vehicleCollider, ignored);
+            }
+        }
     }
 
     private void WorkaroundColliders()
     {
         CyclopsSubNameScreen cyclopsSubNameScreen = transform.GetComponentInChildren<CyclopsSubNameScreen>(true);
         TriggerWorkaround subNameTriggerWorkaround = cyclopsSubNameScreen.gameObject.AddComponent<TriggerWorkaround>();
-        subNameTriggerWorkaround.Initialize(this,cyclopsSubNameScreen.animator, cyclopsSubNameScreen.ContentOn, nameof(CyclopsSubNameScreen.ContentOff), cyclopsSubNameScreen);
+        subNameTriggerWorkaround.Initialize(this, cyclopsSubNameScreen.animator, cyclopsSubNameScreen.ContentOn, nameof(CyclopsSubNameScreen.ContentOff), cyclopsSubNameScreen);
 
         CyclopsLightingPanel cyclopsLightingPanel = transform.GetComponentInChildren<CyclopsLightingPanel>(true);
         TriggerWorkaround lightingTriggerWorkaround = cyclopsLightingPanel.gameObject.AddComponent<TriggerWorkaround>();
