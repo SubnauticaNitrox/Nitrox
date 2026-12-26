@@ -1,10 +1,9 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication;
 using NitroxClient.GameLogic.Spawning.WorldEntities;
-using Nitrox.Model.Packets;
-using Nitrox.Model.Subnautica.Packets;
 using UnityEngine;
 
 namespace NitroxClient.MonoBehaviours.Cyclops;
@@ -70,7 +69,7 @@ public class VirtualCyclops : MonoBehaviour
             GameObject.Destroy(model.GetComponent<PingInstance>());
             GameObject.Destroy(model.GetComponent<CyclopsDestructionEvent>());
             GameObject.Destroy(model.GetComponent<VFXConstructing>());
-                        
+
             Instance.InitialPosition = position;
             Instance.InitialRotation = rotation;
             Instance.rigidbody = Instance.GetComponent<Rigidbody>();
@@ -130,7 +129,7 @@ public class VirtualCyclops : MonoBehaviour
             Destroy(virtualObject);
         }
         virtualConstructableByRealGameObject.Clear();
-        
+
         foreach (Openable openable in realOpenableByName.Values)
         {
             openable.blocked = false;
@@ -264,7 +263,10 @@ public class VirtualCyclops : MonoBehaviour
 
             while (!copiedTransformByRealTransform.ContainsKey(parent))
             {
-                Transform copiedParent = copiedTransformByRealTransform[parent] = Instantiate(parent);
+                GameObject copiedParentGo = new(parent.name);
+                Transform copiedParent = copiedParentGo.transform;
+                copiedParent.CopyLocals(parent);
+                copiedTransformByRealTransform[parent] = copiedParent;
 
                 child.SetParent(copiedParent, false);
 
@@ -272,8 +274,8 @@ public class VirtualCyclops : MonoBehaviour
                 parent = parent.parent;
             }
 
-            // At the top of the tree we can simply stick the latest child to the collider
-            child.SetParent(colliderCopy.transform, false);
+            // Attach to the already-copied ancestor (either the root colliderCopy or a previously copied intermediate parent)
+            child.SetParent(copiedTransformByRealTransform[parent], false);
         }
 
         cacheColliderCopy.Add(techType, colliderCopy);

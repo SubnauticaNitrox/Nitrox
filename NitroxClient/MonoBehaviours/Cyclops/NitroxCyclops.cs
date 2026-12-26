@@ -42,7 +42,7 @@ public class NitroxCyclops : MonoBehaviour
 
         WorkaroundColliders();
 
-        ScaledNoiseByCyclops.Add(this, 0f);
+        ScaledNoiseByCyclops[this] = 0f;
     }
 
     public void Update()
@@ -97,7 +97,7 @@ public class NitroxCyclops : MonoBehaviour
     {
         RemovePawnForPlayer(this.Resolve<ILocalNitroxPlayer>());
         Player.main.transform.parent = null;
-        Player.main.transform.rotation = Quaternion.identity;
+        Player.main.transform.rotation = Quaternion.Euler(0f, Player.main.transform.eulerAngles.y, 0f);
         cyclopsMotor.ToggleCyclopsMotor(false);
         cyclopsMotor.Pawn = null;
 
