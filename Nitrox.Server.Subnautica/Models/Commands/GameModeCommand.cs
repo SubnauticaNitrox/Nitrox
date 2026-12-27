@@ -8,37 +8,25 @@ using Nitrox.Server.Subnautica.Services;
 namespace Nitrox.Server.Subnautica.Models.Commands;
 
 [RequiresPermission(Perms.ADMIN)]
-internal sealed class GameModeCommand(PlayerService playerService) : ICommandHandler<SubnauticaGameMode, SessionId?>
+[Description("Changes a player's gamemode")]
+internal sealed class GameModeCommand(PlayerService playerService) : ICommandHandler<SubnauticaGameMode>, ICommandHandler<SubnauticaGameMode, SessionId>
 {
     private readonly PlayerService playerService = playerService;
 
-    [Description("Changes a player's gamemode")]
-    public async Task Execute(ICommandContext context, SubnauticaGameMode gameMode, SessionId? targetSessionId = null)
-    {
-        switch (context.Origin)
-        {
-            case CommandOrigin.SERVER when targetSessionId == null:
-                await context.ReplyAsync("Console can't use the gamemode command without providing a player name.");
-                return;
-            case CommandOrigin.PLAYER when context is PlayerToServerCommandContext playerContext:
-                // The target player (if not set), is the player who sent the command.
-                targetSessionId ??= playerContext.OriginId;
-                goto default;
-            default:
-                if (targetSessionId == null)
-                {
-                    throw new ArgumentException("Target player must not be null");
-                }
+    [RequiresOrigin(CommandOrigin.PLAYER)]
+    public async Task Execute(ICommandContext context, SubnauticaGameMode gameMode) => await SetGameModeForSessionIdAsync(context.OriginId, gameMode, context);
 
-                playerService.Get<GameModeProperty>(targetSessionId.Value).Value = gameMode;
-                await context.SendToAllAsync(GameModeChanged.ForPlayer(targetSessionId.Value, gameMode));
-                await context.SendAsync(targetSessionId.Value, $"GameMode changed to {gameMode}");
-                string targetPlayerName = playerService.Get<NameProperty>(targetSessionId.Value).Value;
-                if (targetSessionId.Value != context.OriginId)
-                {
-                    await context.ReplyAsync($"GameMode of {targetPlayerName} #{targetSessionId.Value} changed to {gameMode}");
-                }
-                break;
+    public async Task Execute(ICommandContext context, SubnauticaGameMode gameMode, SessionId target) => await SetGameModeForSessionIdAsync(target, gameMode, context);
+
+    private async Task SetGameModeForSessionIdAsync(SessionId sessionId, SubnauticaGameMode gameMode, ICommandContext context)
+    {
+        playerService.Get<GameModeProperty>(sessionId).Value = gameMode;
+        await context.SendToAllAsync(GameModeChanged.ForPlayer(sessionId, gameMode));
+        await context.SendAsync(sessionId, $"GameMode changed to {gameMode}");
+        string targetPlayerName = playerService.Get<NameProperty>(sessionId).Value;
+        if (sessionId != context.OriginId)
+        {
+            await context.ReplyAsync($"GameMode of {targetPlayerName} #{sessionId} changed to {gameMode}");
         }
     }
 }
