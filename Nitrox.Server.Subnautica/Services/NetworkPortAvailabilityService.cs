@@ -53,15 +53,15 @@ internal sealed class NetworkPortAvailabilityService(IOptions<SubnauticaServerOp
                 await Task.Delay(ITERATION_DELAY_MS, ct);
             }
         }
-        catch (OperationCanceledException ex)
+        catch (OperationCanceledException)
         {
-            if (ex.CancellationToken.IsCancellationRequested)
+            if (time.Elapsed > TimeSpan.FromSeconds(TIMEOUT_SECONDS))
             {
-                logger.ZLogWarning($"Stopping the server as requested by user.");
+                logger.ZLogError($"Stopping the server as port {port:@Port} UDP is unavailable.");
             }
             else
             {
-                logger.ZLogError($"Stopping the server as port {port:@Port} UDP is unavailable.");
+                logger.ZLogWarning($"Stopping the server as requested by user.");
             }
             throw;
         }
@@ -81,5 +81,4 @@ internal sealed class NetworkPortAvailabilityService(IOptions<SubnauticaServerOp
         }
         return false;
     }
-
 }
