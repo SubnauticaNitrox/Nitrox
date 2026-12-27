@@ -80,23 +80,22 @@ internal sealed class QueryCommand(EntityRegistry entityRegistry, SimulationOwne
 
         if (entity is PlayerEntity)
         {
-            (SessionId? serverPlayerId, GameObjectIdProperty? _) = playerService.GetAll<GameObjectIdProperty>().FirstOrDefault(p => p.Item2.Value == entity.Id);
-            if (serverPlayerId.HasValue)
+            if (playerService.GetAll<GameObjectIdProperty>().FirstOrDefault(p => p.Item2.Value == entity.Id) is { SessionId: { IsPlayer: true } sessionId } )
             {
                 builder.AppendLine("Player");
-                builder.AppendLine($" └ Name: {playerService.Get<NameProperty>(serverPlayerId.Value).Value}");
-                builder.AppendLine($" └ Online: {playerService.Get<IsOnlineProperty>(serverPlayerId.Value).Value}");
-                builder.AppendLine($" └ Perms: {playerService.Get<PermissionsProperty>(serverPlayerId.Value).Value}");
-                builder.AppendLine($" └ GameMode: {playerService.Get<GameModeProperty>(serverPlayerId.Value).Value}");
-                builder.AppendLine($" └ InPrecursor: {playerService.Get<InPrecursorProperty>(serverPlayerId.Value).Value}");
-                builder.AppendLine($" └ Stats: {playerService.Get<StatsProperty>(serverPlayerId.Value).Value}");
-                builder.AppendLine($" └ DisplaySurfaceWater: {playerService.Get<DisplaySurfaceWaterProperty>(serverPlayerId.Value).Value}");
-                builder.AppendLine($" └ Position: {playerService.Get<PositionProperty>(serverPlayerId.Value).Value}");
-                builder.AppendLine($" └ LastStoredPosition: {playerService.Get<CheckpointPositionProperty>(serverPlayerId.Value).Value.ToString()}");
-                builder.AppendLine($" └ SubRootId: {playerService.Get<SubRootIdProperty>(serverPlayerId.Value).Value?.ToString() ?? "<null>"}");
-                builder.AppendLine($" └ LastStoredSubRootID: {playerService.Get<CheckpointSubRootIdProperty>(serverPlayerId.Value).Value?.ToString() ?? "<null>"}");
+                builder.AppendLine($" └ Name: {playerService.Get<NameProperty>(sessionId).Value}");
+                builder.AppendLine($" └ Online: {playerService.Get<IsOnlineProperty>(sessionId).Value}");
+                builder.AppendLine($" └ Perms: {playerService.Get<PermissionsProperty>(sessionId).Value}");
+                builder.AppendLine($" └ GameMode: {playerService.Get<GameModeProperty>(sessionId).Value}");
+                builder.AppendLine($" └ InPrecursor: {playerService.Get<InPrecursorProperty>(sessionId).Value}");
+                builder.AppendLine($" └ Stats: {playerService.Get<StatsProperty>(sessionId).Value}");
+                builder.AppendLine($" └ DisplaySurfaceWater: {playerService.Get<DisplaySurfaceWaterProperty>(sessionId).Value}");
+                builder.AppendLine($" └ Position: {playerService.Get<PositionProperty>(sessionId).Value}");
+                builder.AppendLine($" └ LastStoredPosition: {playerService.Get<CheckpointPositionProperty>(sessionId).Value.ToString()}");
+                builder.AppendLine($" └ SubRootId: {playerService.Get<SubRootIdProperty>(sessionId).Value?.ToString() ?? "<null>"}");
+                builder.AppendLine($" └ LastStoredSubRootID: {playerService.Get<CheckpointSubRootIdProperty>(sessionId).Value?.ToString() ?? "<null>"}");
 
-                if (entity.ParentId != playerService.Get<SubRootIdProperty>(serverPlayerId.Value).Value)
+                if (entity.ParentId != playerService.Get<SubRootIdProperty>(sessionId).Value)
                 {
                     builder.AppendLine("⚠ ParentId doesn't match SubRootId");
                 }
