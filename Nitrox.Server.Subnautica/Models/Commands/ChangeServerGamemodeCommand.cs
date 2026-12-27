@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel;
-using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Server.Subnautica.Models.Commands.Core;
 using Nitrox.Server.Subnautica.Models.PlayerProperties;
@@ -23,10 +22,7 @@ internal sealed class ChangeServerGamemodeCommand(PlayerService playerService, I
         }
 
         serverConfig.Value.GameMode = newGameMode;
-        foreach ((SessionId _, GameModeProperty prop) in playerService.GetAll<GameModeProperty>())
-        {
-            prop.Value = newGameMode;
-        }
+        playerService.SetPropertyForEveryone<GameModeProperty, SubnauticaGameMode>(newGameMode);
         await context.SendToAllAsync(GameModeChanged.ForAllPlayers(newGameMode));
         await context.SendToAllAsync($"Server gamemode changed to \"{newGameMode}\" by {context.OriginName}");
     }

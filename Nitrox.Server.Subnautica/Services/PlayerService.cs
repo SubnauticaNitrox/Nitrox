@@ -271,6 +271,9 @@ internal sealed partial class PlayerService(
         return Get<T>(peerId);
     }
 
+    /// <summary>
+    ///     Gets all properties of a given type for all currently connected players.
+    /// </summary>
     public IEnumerable<(SessionId SessionId, T Property)> GetAll<T>() where T : class, IPlayerProperty
     {
         loaded.Task.GetAwaiter().GetResult();
@@ -290,6 +293,17 @@ internal sealed partial class PlayerService(
     }
 
     public int GetPlayersWithGameEntityCount() => GetAll<EntityProperty>().Count(p => p.Property.Value != null);
+
+    /// <summary>
+    ///     Sets a property for everyone (offline or online) to the given value.
+    /// </summary>
+    public void SetPropertyForEveryone<T, TValue>(TValue value) where T : class, IPlayerProperty<TValue>
+    {
+        foreach (Dictionary<Type, IPlayerProperty> playerProps in playerProperties.Values)
+        {
+            playerProps[typeof(T)].Value = value;
+        }
+    }
 
     private async Task<PlayerContext> CreateOrResetPlayerDataAsync(SessionId sessionId, PeerId? existingPeerId, string playerName, PlayerSettings playerSettings)
     {
