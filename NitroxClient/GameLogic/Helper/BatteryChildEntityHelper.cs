@@ -1,48 +1,96 @@
-using System;
 using System.Collections.Generic;
-using NitroxClient.MonoBehaviours;
-using Nitrox.Model.Core;
+using System.Diagnostics.CodeAnalysis;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
+using NitroxClient.GameLogic.Spawning.Metadata;
 using UnityEngine;
-using UWE;
 
 namespace NitroxClient.GameLogic.Helper;
 
-/// <summary>
-/// Vehicles and items are created without a battery loaded into them. Subnautica usually spawns these in async; however, this
-/// is disabled in nitrox so we can properly tag the id. Here we create the installed battery (with a new NitroxId) and have the 
-/// entity spawner take care of loading it in.
-/// </summary>
 public static class BatteryChildEntityHelper
 {
-    private static readonly Lazy<Entities> entities = new (() => NitroxServiceLocator.LocateService<Entities>());
+    internal static readonly List<TechType> batteryTechTypes = [
+        TechType.Battery,
+        TechType.LithiumIonBattery,
+        TechType.PowerCell,
+        TechType.PrecursorIonBattery,
+        TechType.PrecursorIonPowerCell,
+    ];
 
-    public static void TryPopulateInstalledBattery(GameObject gameObject, List<Entity> toPopulate, NitroxId parentId)
+    public static bool TryFindEnergyMixin(GameObject parentObject, string energyMixinPath, string storageRootPath, [NotNullWhen(true)] out EnergyMixin? energyMixin)
     {
-        if (gameObject.TryGetComponent(out EnergyMixin energyMixin))
+        if (!parentObject || string.IsNullOrEmpty(storageRootPath))
         {
-            PopulateInstalledBattery(energyMixin, toPopulate, parentId);
+            energyMixin = null;
+            return false;
         }
-    }
 
-    public static void PopulateInstalledBattery(EnergyMixin energyMixin, List<Entity> toPopulate, NitroxId parentId)
-    {
-        EnergyMixin[] components = NitroxEntity.RequireObjectFrom(parentId).GetAllComponentsInChildren<EnergyMixin>();
-        int componentIndex = 0;
-        for (int i = 0; i < components.Length; i++)
+        // energyMixinPath can be empty
+        Transform energyMixinTransform = string.IsNullOrEmpty(energyMixinPath) ? parentObject.transform : parentObject.transform.Find(energyMixinPath);
+        Transform storageTransform = parentObject.transform.Find(storageRootPath);
+        if (!energyMixinTransform || !storageTransform)
         {
-            if (components[i] == energyMixin)
+            energyMixin = null;
+            return false;
+        }
+
+        foreach (EnergyMixin candidate in energyMixinTransform.GetComponents<EnergyMixin>())
+        {
+            if (candidate.storageRoot && candidate.storageRoot.transform == storageTransform)
             {
-                componentIndex = i;
-                break;
+                energyMixin = candidate;
+                return true;
             }
         }
 
-        InstalledBatteryEntity installedBattery = new(componentIndex, new NitroxId(), energyMixin.defaultBattery.ToDto(), null, parentId, []);
-        toPopulate.Add(installedBattery);
+        energyMixin = null;
+        return false;
+    }
 
-        CoroutineHost.StartCoroutine(entities.Value.SpawnEntityAsync(installedBattery));
+    public static bool TryBuildInstalledBatteryEntity(EnergyMixin energyMixin, NitroxId parentId, GameObject parentObject, EntityMetadataManager entityMetadataManager, [NotNullWhen(true)] out InstalledBatteryEntity? installedBattery)
+    {
+        if (energyMixin.battery == null)
+        {
+            installedBattery = null;
+            return false;
+        }
+
+        Component battery = (Component)energyMixin.battery;
+        if (!battery.TryGetIdOrWarn(out NitroxId batteryId))
+        {
+            installedBattery = null;
+            return false;
+        }
+
+        TechType techType = battery.TryGetComponent(out Pickupable pickupable) ? pickupable.GetTechType() : CraftData.GetTechType(battery.gameObject);
+        if (techType == TechType.None)
+        {
+            Log.Warn($"[{nameof(BatteryChildEntityHelper)}] Could not determine TechType for battery {batteryId}, falling back to {energyMixin.defaultBattery}");
+            techType = energyMixin.defaultBattery;
+        }
+
+        string energyMixinPath = energyMixin.gameObject.GetHierarchyPath(parentObject);
+        string storageRootPath = energyMixin.storageRoot.gameObject.GetHierarchyPath(parentObject);
+        Optional<EntityMetadata> metadata = entityMetadataManager.Extract(battery.gameObject);
+        installedBattery = new InstalledBatteryEntity(energyMixinPath, storageRootPath, batteryId, techType.ToDto(), metadata.OrNull(), parentId, []);
+        return true;
+    }
+
+    public static void TryPopulateWithInstalledBattery(this IList<Entity> toPopulate, GameObject gameObject, NitroxId parentId, EntityMetadataManager entityMetadataManager)
+    {
+        if (gameObject.TryGetComponent(out EnergyMixin energyMixin))
+        {
+            toPopulate.PopulateWithInstalledBattery(energyMixin, parentId, gameObject, entityMetadataManager);
+        }
+    }
+
+    public static void PopulateWithInstalledBattery(this IList<Entity> toPopulate, EnergyMixin energyMixin, NitroxId parentId, GameObject parentObject, EntityMetadataManager entityMetadataManager)
+    {
+        if (TryBuildInstalledBatteryEntity(energyMixin, parentId, parentObject, entityMetadataManager, out InstalledBatteryEntity? installedBattery))
+        {
+            toPopulate.Add(installedBattery);
+        }
     }
 }

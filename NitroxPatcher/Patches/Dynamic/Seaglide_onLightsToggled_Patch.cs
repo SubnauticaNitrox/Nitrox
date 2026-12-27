@@ -13,7 +13,7 @@ public sealed partial class Seaglide_onLightsToggled_Patch : NitroxPatch, IDynam
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((Seaglide t) => t.onLightsToggled(default));
 
-    public static void Prefix(Seaglide __instance, bool active)
+    public static void Postfix(Seaglide __instance)
     {
         if (__instance.usingPlayer && __instance.TryGetIdOrWarn(out NitroxId id))
         {

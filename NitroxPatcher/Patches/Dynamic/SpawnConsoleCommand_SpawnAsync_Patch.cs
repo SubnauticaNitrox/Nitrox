@@ -12,20 +12,23 @@ namespace NitroxPatcher.Patches.Dynamic;
 /// </summary>
 public sealed partial class SpawnConsoleCommand_SpawnAsync_Patch : NitroxPatch, IDynamicPatch
 {
-    internal static readonly MethodInfo TARGET_METHOD = AccessTools.EnumeratorMoveNext(Reflect.Method((SpawnConsoleCommand t) => t.SpawnAsync(default)));
+    private static readonly MethodInfo TARGET_METHOD = AccessTools.EnumeratorMoveNext(Reflect.Method((SpawnConsoleCommand t) => t.SpawnAsync(default)));
 
     /*
      * MODIFIED:
      * GameObject gameObject = global::Utils.CreatePrefab(prefabForTechType, maxDist, i > 0);
-     * SpawnConsoleCommand_OnConsoleCommand_Patch.WrappedCallback(gameObject);      <---- INSERTED LINE
      * LargeWorldEntity.Register(gameObject);
      * CrafterLogic.NotifyCraftEnd(gameObject, techType);
+     * SpawnConsoleCommand_SpawnAsync_Patch.Callback(gameObject);      <---- INSERTED LINE
      * gameObject.SendMessage("StartConstruction", SendMessageOptions.DontRequireReceiver);
+     *
+     *
+     * NB: We need to execute after NotifyCraftEnd which might spawn batteries
      */
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
         return new CodeMatcher(instructions).MatchStartForward([
-                                                new CodeMatch(OpCodes.Call, Reflect.Method(() => Utils.CreatePrefab(default, default, default)))
+                                                new CodeMatch(OpCodes.Call, Reflect.Method(() => CrafterLogic.NotifyCraftEnd(default, default)))
                                             ])
                                             .Advance(1)
                                             .Insert([

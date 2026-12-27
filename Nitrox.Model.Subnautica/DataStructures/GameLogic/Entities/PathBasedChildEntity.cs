@@ -10,7 +10,7 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 [Serializable]
 [DataContract]
 public class PathBasedChildEntity : Entity
-{       
+{
     [DataMember(Order = 1)]
     public string Path { get; set; }
 
@@ -31,8 +31,10 @@ public class PathBasedChildEntity : Entity
         ChildEntities = childEntities;
     }
 
+    public PathBasedChildEntity(string path, NitroxId id, NitroxId parentId) : this(path, id, NitroxTechType.None, null, parentId, []) { }
+
     public override string ToString()
     {
-        return $"[PathBasedChildEntity Path: {Path} {base.ToString()}]";
+        return $"[{nameof(PathBasedChildEntity)} {nameof(Path)}: {Path} {base.ToString()}]";
     }
 }

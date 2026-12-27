@@ -54,13 +54,12 @@ public class VirtualCyclops : MonoBehaviour
 
         LightmappedPrefabs.main.RequestScenePrefab("cyclops", (cyclopsPrefab) =>
         {
-            SubConsoleCommand.main.OnSubPrefabLoaded(cyclopsPrefab);
-            GameObject model = SubConsoleCommand.main.GetLastCreatedSub();
-            model.name = NAME;
             Vector3 position = Vector3.up * 500;
             Quaternion rotation = Quaternion.identity;
-            model.transform.position = position;
+            GameObject model = Utils.SpawnPrefabAt(cyclopsPrefab, null, position);
+            model.name = NAME;
             model.transform.rotation = rotation;
+            model.SetActive(true);
 
             Instance = model.AddComponent<VirtualCyclops>();
 
@@ -85,8 +84,6 @@ public class VirtualCyclops : MonoBehaviour
             Instance.RegisterVirtualOpenables();
             Instance.ToggleRenderers(false);
             Instance.DisableBadComponents();
-
-            model.SetActive(true);
         });
     }
 

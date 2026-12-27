@@ -1,40 +1,33 @@
 using System.Collections;
 using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using NitroxClient.GameLogic.Spawning.Abstract;
 using NitroxClient.MonoBehaviours;
 using NitroxClient.MonoBehaviours.CinematicController;
 using NitroxClient.Unity.Helper;
-using Nitrox.Model.Helper;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic.Spawning.WorldEntities;
 
 public class VehicleEntitySpawner : EntitySpawner<VehicleEntity>
 {
-    // The constructor has mixed results when the remote player is a long distance away.  UWE even has a built in distance tracker to ensure
-    // that they are within allowed range.  However, this range is a bit restrictive. We will allow constructor spawning up to a specified 
-    // distance - anything more will simply use world spawning (no need to play the animation anyways).
+    // Mobile Vehicle Bays are GlobalRootEntities, so they are always spawned regardless of distance.
+    // Skip the constructor animation and build bot FX beyond this range since the player won't see them.
     private const float ALLOWED_CONSTRUCTOR_DISTANCE = 100.0f;
 
     protected override IEnumerator SpawnAsync(VehicleEntity vehicleEntity, TaskResult<Optional<GameObject>> result)
     {
         bool withinConstructorSpawnWindow = (DayNightCycle.main.timePassedAsFloat - vehicleEntity.ConstructionTime) < GetCraftDuration(vehicleEntity.TechType.ToUnity());
-        Optional<GameObject> spawnerObj = NitroxEntity.GetObjectFrom(vehicleEntity.SpawnerId);
         Optional<GameObject> parent = vehicleEntity.ParentId != null ? NitroxEntity.GetObjectFrom(vehicleEntity.ParentId) : Optional.Empty;
 
-        if (withinConstructorSpawnWindow && spawnerObj.HasValue)
+        if (withinConstructorSpawnWindow && NitroxEntity.TryGetComponentFrom(vehicleEntity.SpawnerId, out Constructor constructor))
         {
-            Constructor constructor = spawnerObj.Value.GetComponent<Constructor>();
             float distance = (constructor.transform.position - Player.main.transform.position).magnitude;
-            bool withinDistance = distance <= ALLOWED_CONSTRUCTOR_DISTANCE;
 
-            if (constructor && withinDistance)
+            if (distance <= ALLOWED_CONSTRUCTOR_DISTANCE)
             {
-                MobileVehicleBay.TransmitLocalSpawns = false;
                 yield return SpawnViaConstructor(vehicleEntity, constructor, result);
-                MobileVehicleBay.TransmitLocalSpawns = true;
                 yield break;
             }
         }
@@ -44,43 +37,31 @@ public class VehicleEntitySpawner : EntitySpawner<VehicleEntity>
 
     protected override bool SpawnsOwnChildren(VehicleEntity entity) => false;
 
-    private IEnumerator SpawnInWorld(VehicleEntity vehicleEntity, TaskResult<Optional<GameObject>> result, Optional<GameObject> parent)
+    private static IEnumerator SpawnInWorld(VehicleEntity vehicleEntity, TaskResult<Optional<GameObject>> result, Optional<GameObject> parent)
     {
         TechType techType = vehicleEntity.TechType.ToUnity();
-        GameObject gameObject = null;
-        Vehicle vehicle = null;
-
         bool isCyclops = techType == TechType.Cyclops;
-        if (isCyclops)
-        {
-            GameObject prefab = null;
-            LightmappedPrefabs.main.RequestScenePrefab("cyclops", (go) => prefab = go);
-            yield return new WaitUntil(() => prefab != null);
-            SubConsoleCommand.main.OnSubPrefabLoaded(prefab);
-            gameObject = SubConsoleCommand.main.GetLastCreatedSub();
-        }
-        else
-        {
-            CoroutineTask<GameObject> techPrefabCoroutine = CraftData.GetPrefabForTechTypeAsync(techType, false);
-            yield return techPrefabCoroutine;
-            GameObject techPrefab = techPrefabCoroutine.GetResult();
-            gameObject = Utils.SpawnPrefabAt(techPrefab, null, vehicleEntity.Transform.Position.ToUnity());
-            Validate.NotNull(gameObject, $"{nameof(VehicleEntitySpawner)}: No prefab for tech type: {techType}");
+        TaskResult<GameObject> gameObjectResult = new();
+        yield return InstantiateVehicle(techType, vehicleEntity.Transform.Position.ToUnity(), vehicleEntity.Transform.Rotation.ToUnity(), gameObjectResult);
 
-            if (gameObject.TryGetComponent(out vehicle))
-            {
-                vehicle.LazyInitialize();
-            }
+        GameObject gameObject = gameObjectResult.Get();
+        if (!isCyclops && gameObject.TryGetComponent(out Vehicle vehicle))
+        {
+            vehicle.LazyInitialize();
         }
 
         AddCinematicControllers(gameObject);
 
-        gameObject.transform.position = vehicleEntity.Transform.Position.ToUnity();
-        gameObject.transform.rotation = vehicleEntity.Transform.Rotation.ToUnity();
         gameObject.SetActive(true);
         gameObject.SendMessage("StartConstruction", SendMessageOptions.DontRequireReceiver);
 
-        CrafterLogic.NotifyCraftEnd(gameObject, CraftData.GetTechType(gameObject));
+        if (isCyclops)
+        {
+            // Keep registration from SubConsoleCommand.OnSubPrefabLoaded while dropping NotifyCraftEnd
+            // (batteries are spawned from the synced child entities instead)
+            LargeWorldEntity.Register(gameObject);
+        }
+
         Rigidbody rigidBody = gameObject.RequireComponent<Rigidbody>();
         rigidBody.isKinematic = false;
 
@@ -89,8 +70,6 @@ public class VehicleEntitySpawner : EntitySpawner<VehicleEntity>
         RemoveConstructionAnimations(gameObject);
 
         yield return Yielders.WaitForEndOfFrame;
-
-        Vehicles.RemoveNitroxEntitiesTagging(gameObject);
 
         NitroxEntity.SetNewId(gameObject, vehicleEntity.Id);
 
@@ -106,7 +85,7 @@ public class VehicleEntitySpawner : EntitySpawner<VehicleEntity>
         {
             DockVehicle(gameObject, parent.Value);
         }
-        
+
         // While spawning a vehicle, we want to make sure that it doesn't free fall as if it was just built by a constructor
         if (gameObject.TryGetComponent(out vehicle))
         {
@@ -116,34 +95,88 @@ public class VehicleEntitySpawner : EntitySpawner<VehicleEntity>
         result.Set(gameObject);
     }
 
-    private IEnumerator SpawnViaConstructor(VehicleEntity vehicleEntity, Constructor constructor, TaskResult<Optional<GameObject>> result)
+    private static IEnumerator InstantiateVehicle(TechType techType, Vector3 position, Quaternion rotation, TaskResult<GameObject> result)
+    {
+        GameObject prefab = null;
+        if (techType == TechType.Cyclops)
+        {
+            LightmappedPrefabs.main.RequestScenePrefab("cyclops", (go) => prefab = go);
+            yield return new WaitUntil(() => prefab != null);
+        }
+        else
+        {
+            CoroutineTask<GameObject> techPrefabCoroutine = CraftData.GetPrefabForTechTypeAsync(techType, false);
+            yield return techPrefabCoroutine;
+            prefab = techPrefabCoroutine.GetResult();
+        }
+
+        GameObject gameObject = Utils.SpawnPrefabAt(prefab, null, position);
+        gameObject.transform.rotation = rotation;
+        result.Set(gameObject);
+    }
+
+    /// <summary>
+    /// Replicates <see cref="ConstructorInput.OnCraftingBeginAsync"/> without local-player side effects (closing the crafting menu, disengaging the constructor,
+    /// <see cref="Story.ItemGoalTracker.OnConstruct"/>, or <see cref="CrafterLogic.NotifyCraftEnd"/>).
+    /// </summary>
+    private static IEnumerator SpawnViaConstructor(VehicleEntity vehicleEntity, Constructor constructor, TaskResult<Optional<GameObject>> result)
     {
         if (!constructor.deployed)
         {
             constructor.Deploy(true);
         }
 
-        float craftDuration = GetCraftDuration(vehicleEntity.TechType.ToUnity()) - (DayNightCycle.main.timePassedAsFloat - vehicleEntity.ConstructionTime);
+        TechType techType = vehicleEntity.TechType.ToUnity();
+        float craftDuration = GetCraftDuration(techType) - (DayNightCycle.main.timePassedAsFloat - vehicleEntity.ConstructionTime);
 
         ConstructorInput crafter = constructor.gameObject.RequireComponentInChildren<ConstructorInput>(true);
 
-        yield return crafter.OnCraftingBeginAsync(vehicleEntity.TechType.ToUnity(), craftDuration);
+        Vector3 craftPosition = Vector3.zero;
+        Quaternion craftRotation = Quaternion.identity;
+        crafter.GetCraftTransform(techType, ref craftPosition, ref craftRotation);
 
-        GameObject constructedObject = MobileVehicleBay.MostRecentlyCrafted;
-        Validate.IsTrue(constructedObject, $"Could not find constructed object from MobileVehicleBay {constructor.gameObject.name}");
+        TaskResult<GameObject> gameObjectResult = new();
+        yield return InstantiateVehicle(techType, craftPosition, craftRotation, gameObjectResult);
+        GameObject constructedObject = gameObjectResult.Get();
 
+        // Adapted from SubConsoleCommand.OnSubPrefabLoaded and ConstructorInput.OnCraftingBeginAsync (without NotifyCraftEnd)
+        if (techType == TechType.Cyclops)
+        {
+            constructedObject.SetActive(true);
+            constructedObject.SendMessage("StartConstruction", SendMessageOptions.DontRequireReceiver);
+            FMODUWE.PlayOneShotImpl("event:/tools/constructor/spawn", craftPosition, 1f);
+        }
+
+        // Copied from ConstructorInput.OnCraftingBeginAsync. We intentionally drop:
+        // - CrafterLogic.NotifyCraftEnd to not spawn local default batteries
+        // - Story.ItemGoalTracker.OnConstruct since remote vehicle spawns shouldn't trigger local story goals
+        VFXConstructing vfxConstructing = constructedObject.GetComponentInChildren<VFXConstructing>();
+        if (vfxConstructing)
+        {
+            vfxConstructing.timeToConstruct = craftDuration;
+            vfxConstructing.StartConstruction();
+        }
+
+        if (!constructedObject.GetComponentInChildren<BuildBotPath>())
+        {
+            new GameObject("ConstructorBeam").AddComponent<TwoPointLine>().Initialize(crafter.beamMaterial, crafter.transform, constructedObject.transform, 0.1f, 1f, craftDuration);
+        }
+        else
+        {
+            constructor.SendBuildBots(constructedObject);
+        }
+
+        LargeWorldEntity.Register(constructedObject);
         NitroxEntity.SetNewId(constructedObject, vehicleEntity.Id);
-
         AddCinematicControllers(constructedObject);
 
         result.Set(constructedObject);
-        yield break;
     }
 
     /// <summary>
     ///   For scene objects like cyclops, PlayerCinematicController Start() will not be called to add Cinematic reference.
     /// </summary>
-    private void AddCinematicControllers(GameObject gameObject)
+    private static void AddCinematicControllers(GameObject gameObject)
     {
         if (gameObject.GetComponent<MultiplayerCinematicReference>())
         {
@@ -168,23 +201,23 @@ public class VehicleEntitySpawner : EntitySpawner<VehicleEntity>
     /// <summary>
     ///  When loading in vehicles, they still briefly have their blue crafting animation playing.  Force them to stop.
     /// </summary>
-    private void RemoveConstructionAnimations(GameObject gameObject)
+    private static void RemoveConstructionAnimations(GameObject gameObject)
     {
         VFXConstructing[] vfxConstructions = gameObject.GetComponentsInChildren<VFXConstructing>();
-        
+
         foreach (VFXConstructing vfxConstructing in vfxConstructions)
         {
             vfxConstructing.EndGracefully();
         }
     }
 
-    private void DockVehicle(GameObject gameObject, GameObject parent)
+    private static void DockVehicle(GameObject gameObject, GameObject parent)
     {
         Vehicle vehicle = gameObject.GetComponent<Vehicle>();
 
         if (!vehicle)
         {
-            Log.Info($"Could not find vehicle component on docked vehicle {gameObject.name}");
+            Log.Error($"Could not find vehicle component on docked vehicle {gameObject.name}");
             return;
         }
 
@@ -192,29 +225,25 @@ public class VehicleEntitySpawner : EntitySpawner<VehicleEntity>
 
         if (!dockingBay)
         {
-            Log.Info($"Could not find VehicleDockingBay component on dock object {parent.name}");
+            Log.Error($"Could not find VehicleDockingBay component on dock object {parent.name}");
             return;
         }
 
-        dockingBay.DockVehicle(vehicle);        
+        dockingBay.DockVehicle(vehicle);
     }
-    
-    private float GetCraftDuration(TechType techType)
+
+    /// <summary>
+    /// Hard coded build times from <see cref="ConstructorInput.Craft"/>.
+    /// </summary>
+    private static float GetCraftDuration(TechType techType)
     {
-        // UWE hard codes the build times into if/else logic inside ConstructorInput.Craft().
-
-        switch(techType)
+        return techType switch
         {
-            case TechType.Seamoth:
-                return 10f;
-            case TechType.Exosuit:
-                return 10f;
-            case TechType.Cyclops:
-                return 20f;
-            case TechType.RocketBase:
-                return 25f;
-        }
-
-        return 10f;
+            TechType.Seamoth => 10f,
+            TechType.Exosuit => 10f,
+            TechType.Cyclops => 20f,
+            TechType.RocketBase => 25f,
+            _ => 10f,
+        };
     }
 }

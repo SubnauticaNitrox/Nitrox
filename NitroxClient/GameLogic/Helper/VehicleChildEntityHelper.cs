@@ -1,76 +1,57 @@
 using System;
 using System.Collections.Generic;
-using NitroxClient.MonoBehaviours;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using NitroxClient.GameLogic.Spawning.Metadata;
+using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic.Helper;
 
 public static class VehicleChildEntityHelper
 {
-    private static readonly HashSet<Type> interactiveChildTypes = new HashSet<Type> // we must sync ids of these types when creating vehicles (mainly cyclops)
-    {
-        typeof(Openable),
+    // we must sync ids of these types when creating vehicles (mainly cyclops)
+    private static readonly HashSet<Type> interactiveChildTypes =
+    [
+        typeof(CyclopsDecoyLoadingTube),
+        typeof(CyclopsLightingPanel),
         typeof(CyclopsLocker),
+        typeof(CyclopsVehicleStorageTerminalManager),
+        typeof(DockedVehicleHandTarget),
+        typeof(DockingBayDoor),
         typeof(Fabricator),
         typeof(FireExtinguisherHolder),
-        typeof(StorageContainer),
+        typeof(Openable),
         typeof(SeamothStorageContainer),
-        typeof(VehicleDockingBay),
-        typeof(DockedVehicleHandTarget),
-        typeof(UpgradeConsole),
-        typeof(DockingBayDoor),
-        typeof(CyclopsDecoyLoadingTube),
-        typeof(BatterySource),
+        typeof(StorageContainer),
         typeof(SubNameInput),
-        typeof(WeldablePoint),
-        typeof(CyclopsVehicleStorageTerminalManager),
-        typeof(CyclopsLightingPanel)
-    };
+        typeof(UpgradeConsole),
+        typeof(VehicleDockingBay),
+        typeof(WeldablePoint)
+    ];
 
-    // The seamoth and exosuit both have an EnergyMixin at the top level, the exosuit has a second one under BatterySlot2
-    private static readonly HashSet<string> batteryRelativePaths = new HashSet<string>
+    public static void PopulateWithInteractiveChildren(GameObject vehicleObject, NitroxId vehicleId, List<Entity> toPopulate, EntityMetadataManager entityMetadataManager)
     {
-        "",
-        "BatterySlot2"
-    };
+        HashSet<GameObject> processedObjects = [];
 
-    public static void PopulateChildren(NitroxId vehicleId, string vehiclePath, List<Entity> toPopulate, GameObject current)
-    {
-        string currentPath = current.GetFullHierarchyPath();
-        string relativePathName = currentPath.Replace(vehiclePath, string.Empty).TrimStart('/');
-
-        if (relativePathName.Length > 0)
+        foreach (MonoBehaviour monoBehaviour in vehicleObject.GetComponentsInChildren<MonoBehaviour>(true))
         {
-            // generate PathBasedChildEntities for gameObjects under the main vehicle.
-            foreach (MonoBehaviour mono in current.GetComponents<MonoBehaviour>())
+            if (monoBehaviour is EnergyMixin energyMixin)
             {
-                // We don't to accidentally tag this game object unless we know it has an applicable mono
-                if (interactiveChildTypes.Contains(mono.GetType()))
-                {
-                    NitroxId id = NitroxEntity.GetIdOrGenerateNew(mono.gameObject);
-
-                    PathBasedChildEntity pathBasedChildEntity = new(relativePathName, id, null, null, vehicleId, new());
-                    toPopulate.Add(pathBasedChildEntity);
-
-                    if (mono is BatterySource batterySource) // cyclops has a battery source as a deeply-nested child
-                    {
-                        BatteryChildEntityHelper.PopulateInstalledBattery(batterySource, pathBasedChildEntity.ChildEntities, id);
-                    }
-                }
+                toPopulate.PopulateWithInstalledBattery(energyMixin, vehicleId, vehicleObject, entityMetadataManager);
+                continue;
             }
-        }
 
-        if (batteryRelativePaths.Contains(relativePathName))
-        {
-            BatteryChildEntityHelper.TryPopulateInstalledBattery(current, toPopulate, vehicleId);
-        }
+            GameObject childObject = monoBehaviour.gameObject;
+            if (childObject == vehicleObject || !interactiveChildTypes.Contains(monoBehaviour.GetType()) || !processedObjects.Add(childObject))
+            {
+                continue;
+            }
 
-        foreach (Transform child in current.transform)
-        {
-            PopulateChildren(vehicleId, vehiclePath, toPopulate, child.gameObject);
+            NitroxId id = NitroxEntity.GetIdOrGenerateNew(childObject);
+            string relativePath = childObject.GetHierarchyPath(vehicleObject);
+            toPopulate.Add(new PathBasedChildEntity(relativePath, id, vehicleId));
         }
     }
 }

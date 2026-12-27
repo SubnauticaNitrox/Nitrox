@@ -70,14 +70,17 @@ public class EntityMetadataManager
         return Optional.Empty;
     }
 
-    public void ApplyMetadata(GameObject gameObject, EntityMetadata metadata)
+    public void ApplyMetadata(GameObject gameObject, EntityMetadata metadata, bool consumeNewer = true)
     {
         // In case a metadata update was received while this entity was in the spawn queue
         if (gameObject.TryGetNitroxId(out NitroxId objectId) &&
             newerMetadataById.TryGetValue(objectId, out EntityMetadata newMetadata))
         {
             metadata = newMetadata;
-            newerMetadataById.Remove(objectId);
+            if (consumeNewer)
+            {
+                newerMetadataById.Remove(objectId);
+            }
         }
         Optional<IEntityMetadataProcessor> metadataProcessor = FromMetaData(metadata);
 

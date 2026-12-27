@@ -1,26 +1,22 @@
 using System;
-using NitroxClient.Communication.Abstract;
-using NitroxClient.MonoBehaviours;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.Helper;
 using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication.Abstract;
+using NitroxClient.GameLogic.Spawning.Metadata;
+using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic
 {
-    public class NitroxConsole
+    public class NitroxConsole(IPacketSender packetSender, Items items, EntityMetadataManager entityMetadataManager)
     {
         public static bool DisableConsole { get; set; } = true;
 
-        private readonly IPacketSender packetSender;
-        private readonly Items items;
-
-        public NitroxConsole(IPacketSender packetSender, Items items)
-        {
-            this.packetSender = packetSender;
-            this.items = items;
-        }
+        private readonly IPacketSender packetSender = packetSender;
+        private readonly Items items = items;
+        private readonly EntityMetadataManager entityMetadataManager = entityMetadataManager;
 
         //List of things that can be spawned : https://subnauticacommands.com/items
         public void Spawn(GameObject gameObject)
@@ -51,8 +47,8 @@ namespace NitroxClient.GameLogic
         {
             NitroxId id = NitroxEntity.GetIdOrGenerateNew(gameObject);
 
-            VehicleEntity vehicleEntity = Vehicles.BuildVehicleEntity(gameObject, id, techType);
-            
+            VehicleEntity vehicleEntity = Vehicles.BuildVehicleEntity(gameObject, id, techType, entityMetadataManager);
+
             packetSender.Send(new EntitySpawnedByClient(vehicleEntity));
 
             Log.Debug($"Spawning vehicle {techType} with id {id} at {gameObject.transform.position}");
