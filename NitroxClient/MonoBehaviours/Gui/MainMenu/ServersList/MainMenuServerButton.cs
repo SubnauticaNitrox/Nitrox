@@ -183,7 +183,7 @@ public class MainMenuServerButton : MonoBehaviour
         await JoinServerBackend.StartMultiplayerClientAsync(endpoint.Address, endpoint.Port);
     }
 
-    internal static IPEndPoint? ResolveIPEndPoint(string? serverIp, int serverPort)
+    internal static IPEndPoint? ResolveIPEndPoint(string serverIp, int serverPort)
     {
         if (serverPort is < 1 or > IPEndPoint.MaxPort)
         {
@@ -199,7 +199,7 @@ public class MainMenuServerButton : MonoBehaviour
                 IPAddress.TryParse(serverIp, out address);
                 break;
             case UriHostNameType.Dns:
-                address = ResolveHostName(serverIp!, serverPort);
+                address = ResolveHostName(serverIp, serverPort);
                 break;
             default:
                 return null;
