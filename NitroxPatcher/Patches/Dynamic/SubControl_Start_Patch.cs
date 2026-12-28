@@ -4,7 +4,7 @@ using NitroxClient.MonoBehaviours.Cyclops;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-/// Ensures every spawned Cyclops (except for virtual ones) has a <see cref="NitroxCyclops"/> script attached to it.
+/// Ensures every spawned Cyclops has a <see cref="NitroxCyclops"/> script attached to it.
 /// </summary>
 public sealed partial class SubControl_Start_Patch : NitroxPatch, IDynamicPatch
 {
@@ -12,7 +12,7 @@ public sealed partial class SubControl_Start_Patch : NitroxPatch, IDynamicPatch
 
     public static void Postfix(SubControl __instance)
     {
-        if (__instance.name != VirtualCyclops.NAME && __instance.name != LightmappedPrefabs.StandardMainObjectName)
+        if (__instance.name != LightmappedPrefabs.StandardMainObjectName)
         {
             __instance.gameObject.EnsureComponent<NitroxCyclops>();
         }

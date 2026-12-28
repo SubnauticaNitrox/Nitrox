@@ -1,5 +1,4 @@
 using System.Reflection;
-using NitroxClient.MonoBehaviours.Cyclops;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
@@ -13,11 +12,6 @@ public sealed partial class CyclopsHelmHUDManager_Start_Patch : NitroxPatch, IDy
 
     public static void Postfix(CyclopsHelmHUDManager __instance)
     {
-        if (__instance.GetComponentInParent<VirtualCyclops>())
-        {
-            return;
-        }
-
         __instance.hudActive = true;
         __instance.canvasGroup.interactable = __instance.hornObject.activeSelf;
 
