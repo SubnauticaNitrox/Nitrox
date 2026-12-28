@@ -12,11 +12,12 @@ using UnityEngine;
 
 namespace NitroxClient.GameLogic;
 
-public class PlayerManager(PlayerModelManager playerModelManager, PlayerVitalsManager playerVitalsManager, FMODWhitelist fmodWhitelist)
+public class PlayerManager(PlayerModelManager playerModelManager, PlayerVitalsManager playerVitalsManager, FMODWhitelist fmodWhitelist, TimeManager timeManager)
 {
     private readonly PlayerModelManager playerModelManager = playerModelManager;
     private readonly PlayerVitalsManager playerVitalsManager = playerVitalsManager;
     private readonly FMODWhitelist fmodWhitelist = fmodWhitelist;
+    private readonly TimeManager timeManager = timeManager;
     private readonly Dictionary<SessionId, RemotePlayer> sessionsById = [];
     private readonly HashSet<GameObject> cachedPlayerObjects = [];
     public readonly Dictionary<SessionId, PendingJoin> PendingJoins = [];
@@ -75,7 +76,7 @@ public class PlayerManager(PlayerModelManager playerModelManager, PlayerVitalsMa
             return alreadyAddedPlayer;
         }
 
-        RemotePlayer remotePlayer = new(playerContext, playerModelManager, playerVitalsManager, fmodWhitelist);
+        RemotePlayer remotePlayer = new(playerContext, playerModelManager, playerVitalsManager, fmodWhitelist, timeManager);
 
         sessionsById.Add(remotePlayer.SessionId, remotePlayer);
         OnCreate(remotePlayer.SessionId, remotePlayer);

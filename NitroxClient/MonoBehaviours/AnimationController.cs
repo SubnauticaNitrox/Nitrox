@@ -5,7 +5,8 @@ namespace NitroxClient.MonoBehaviours;
 // Shouldn't this class be named after the armscontroller?
 public class AnimationController : MonoBehaviour
 {
-    private const float SMOOTHING_SPEED = 4f;
+    private const float SMOOTH_SPEED_UNDERWATER = 4f;
+    private const float SMOOTH_SPEED_ABOVE_WATER = 8f;
     private Animator animator;
 
     public bool UpdatePlayerAnimations { get; set; } = true;
@@ -23,13 +24,15 @@ public class AnimationController : MonoBehaviour
         this["is_underwater"] = true;
     }
 
-    public void FixedUpdate()
+    public void Update()
     {
         if (UpdatePlayerAnimations)
         {
-            Vector3 rotationCorrectedVelocity = transform.rotation.GetInverse() * Velocity;
+            Quaternion referenceRotation = this["is_underwater"] ? AimingRotation : transform.rotation;
+            Vector3 rotationCorrectedVelocity = referenceRotation.GetInverse() * Velocity;
 
-            smoothedVelocity = UWE.Utils.SlerpVector(smoothedVelocity, rotationCorrectedVelocity, Vector3.Normalize(rotationCorrectedVelocity - smoothedVelocity) * (SMOOTHING_SPEED * Time.fixedDeltaTime));
+            float smoothSpeed = this["is_underwater"] ? SMOOTH_SPEED_UNDERWATER : SMOOTH_SPEED_ABOVE_WATER;
+            smoothedVelocity = Vector3.Slerp(smoothedVelocity, rotationCorrectedVelocity, smoothSpeed * Time.deltaTime);
 
             animator.SetFloat("move_speed", smoothedVelocity.magnitude);
             animator.SetFloat("move_speed_x", smoothedVelocity.x);
@@ -43,30 +46,30 @@ public class AnimationController : MonoBehaviour
             }
 
             viewPitch = -viewPitch;
-            smoothViewPitch = Mathf.Lerp(smoothViewPitch, viewPitch, 4f * Time.fixedDeltaTime);
+            smoothViewPitch = Mathf.Lerp(smoothViewPitch, viewPitch, 4f * Time.deltaTime);
             animator.SetFloat("view_pitch", smoothViewPitch);
         }
     }
 
-	public bool this[string name]
-	{
-		get => animator.GetBool(name);
-		set => animator.SetBool(name, value);
-	}
+    public bool this[string name]
+    {
+        get => animator.GetBool(name);
+        set => animator.SetBool(name, value);
+    }
 
-	internal void SetFloat(string name, float value)
-	{
-		animator.SetFloat(name, value);
-	}
+    internal void SetFloat(string name, float value)
+    {
+        animator.SetFloat(name, value);
+    }
 
-	internal void SetFloat(int id, float value)
-	{
-		animator.SetFloat(id, value);
-	}
+    internal void SetFloat(int id, float value)
+    {
+        animator.SetFloat(id, value);
+    }
 
-	public void Reset()
-	{
-		animator.Rebind();
-		animator.Update(0f);
-	}
+    public void Reset()
+    {
+        animator.Rebind();
+        animator.Update(0f);
+    }
 }
