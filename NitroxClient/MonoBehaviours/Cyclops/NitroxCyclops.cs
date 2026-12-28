@@ -13,7 +13,6 @@ namespace NitroxClient.MonoBehaviours.Cyclops;
 public class NitroxCyclops : MonoBehaviour
 {
     public VirtualCyclops Virtual;
-    private CyclopsMotor cyclopsMotor;
     private SubRoot subRoot;
     private Rigidbody rigidbody;
     private WorldForces worldForces;
@@ -35,8 +34,6 @@ public class NitroxCyclops : MonoBehaviour
 
     public void Start()
     {
-        cyclopsMotor = Player.mainObject.GetComponent<CyclopsMotor>();
-
         bool isReceiving = TryGetComponent(out CyclopsMovementReplicator _);
         UWE.Utils.SetIsKinematicAndUpdateInterpolation(rigidbody, isReceiving, true);
 
@@ -86,6 +83,7 @@ public class NitroxCyclops : MonoBehaviour
 
         Player.mainObject.transform.parent = subRoot.transform;
         CyclopsPawn pawn = AddPawnForPlayer(this.Resolve<ILocalNitroxPlayer>());
+        CyclopsMotor cyclopsMotor = CyclopsMotor.Main;
         cyclopsMotor.SetCyclops(this, subRoot, pawn);
         cyclopsMotor.ToggleCyclopsMotor(true);
     }
@@ -98,6 +96,7 @@ public class NitroxCyclops : MonoBehaviour
         RemovePawnForPlayer(this.Resolve<ILocalNitroxPlayer>());
         Player.main.transform.parent = null;
         Player.main.transform.rotation = Quaternion.Euler(0f, Player.main.transform.eulerAngles.y, 0f);
+        CyclopsMotor cyclopsMotor = CyclopsMotor.Main;
         cyclopsMotor.ToggleCyclopsMotor(false);
         cyclopsMotor.Pawn = null;
 

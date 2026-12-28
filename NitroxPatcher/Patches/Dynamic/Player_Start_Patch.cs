@@ -12,11 +12,7 @@ public sealed partial class Player_Start_Patch : NitroxPatch, IDynamicPatch
 
     public static void Postfix()
     {
-        if (Player.mainObject.GetComponent<CyclopsMotor>())
-        {
-            return;
-        }
         GroundMotor groundMotor = Player.mainObject.GetComponent<GroundMotor>();
-        Player.mainObject.AddComponent<CyclopsMotor>().Initialize(groundMotor);
+        Player.mainObject.EnsureComponent<CyclopsMotor>().Initialize(groundMotor);
     }
 }

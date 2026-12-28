@@ -12,10 +12,10 @@ public sealed partial class Player_ExitPilotingMode_Patch : NitroxPatch, IDynami
 
     public static void Postfix(Player __instance)
     {
-        if (__instance.currentSub && __instance.currentSub.isCyclops && __instance.TryGetComponent(out CyclopsMotor cyclopsMotor))
+        if (__instance.currentSub && __instance.currentSub.isCyclops)
         {
             __instance.transform.parent = __instance.currentSub.transform;
-            cyclopsMotor.ToggleCyclopsMotor(true);
+            CyclopsMotor.Main.ToggleCyclopsMotor(true);
         }
     }
 }

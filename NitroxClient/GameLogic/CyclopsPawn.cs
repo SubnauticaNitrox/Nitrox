@@ -42,7 +42,7 @@ public class CyclopsPawn
         {
             isLocalPlayer = true;
             RealObject = Player.mainObject;
-            CyclopsMotor cyclopsMotor = Player.mainObject.GetComponent<CyclopsMotor>();
+            CyclopsMotor cyclopsMotor = CyclopsMotor.Main;
             MaintainPredicate = () => cyclopsMotor.canControl && !Player.main.isPiloting;
         }
         else if (player is RemotePlayer remotePlayer)

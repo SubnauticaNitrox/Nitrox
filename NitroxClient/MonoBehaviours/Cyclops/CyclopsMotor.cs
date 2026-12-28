@@ -19,6 +19,8 @@ public partial class CyclopsMotor : GroundMotor
     private WorldForces worldForces;
     private bool isPhysicsSyncActive;
 
+    public static CyclopsMotor Main { get; private set; }
+
     public CyclopsPawn Pawn { get; set; }
     public GroundMotor ActualMotor { get; private set; }
 
@@ -27,6 +29,13 @@ public partial class CyclopsMotor : GroundMotor
 
     public new void Awake()
     {
+        if (Main)
+        {
+            Log.Error($"Another instance of {nameof(CyclopsMotor)} is already running. Deleting the current one.");
+            Destroy(this);
+            return;
+        }
+        Main = this;
         controller = GetComponent<CharacterController>();
         controller.enabled = false;
 
@@ -35,6 +44,14 @@ public partial class CyclopsMotor : GroundMotor
         worldForces = GetComponent<WorldForces>();
 
         body = Player.mainObject.transform.Find("body");
+    }
+
+    public void OnDestroy()
+    {
+        if (Main == this)
+        {
+            Main = null;
+        }
     }
 
     public override void SetEnabled(bool enabled)
