@@ -23,6 +23,8 @@ public class NitroxCyclops : MonoBehaviour
 
     public static readonly Dictionary<NitroxCyclops, float> ScaledNoiseByCyclops = [];
 
+    private TriggerWorkaround[] triggerWorkarounds = [];
+
     public void Awake()
     {
         cyclopsNoiseManager = GetComponent<CyclopsNoiseManager>();
@@ -86,6 +88,11 @@ public class NitroxCyclops : MonoBehaviour
         CyclopsMotor cyclopsMotor = CyclopsMotor.Main;
         cyclopsMotor.SetCyclops(this, subRoot, pawn);
         cyclopsMotor.ToggleCyclopsMotor(true);
+
+        foreach (TriggerWorkaround workaround in triggerWorkarounds)
+        {
+            workaround.enabled = true;
+        }
     }
 
     /// <summary>
@@ -103,6 +110,11 @@ public class NitroxCyclops : MonoBehaviour
         if (Virtual)
         {
             Virtual.SetCurrentCyclops(null);
+        }
+
+        foreach (TriggerWorkaround workaround in triggerWorkarounds)
+        {
+            workaround.enabled = false;
         }
     }
 
@@ -197,12 +209,26 @@ public class NitroxCyclops : MonoBehaviour
 
     private void WorkaroundColliders()
     {
+        LiveMixin liveMixin = GetComponent<LiveMixin>();
+        float playerRadius = Player.main.playerController.controllerRadius;
+
         CyclopsSubNameScreen cyclopsSubNameScreen = transform.GetComponentInChildren<CyclopsSubNameScreen>(true);
         TriggerWorkaround subNameTriggerWorkaround = cyclopsSubNameScreen.gameObject.AddComponent<TriggerWorkaround>();
-        subNameTriggerWorkaround.Initialize(this, cyclopsSubNameScreen.animator, cyclopsSubNameScreen.ContentOn, nameof(CyclopsSubNameScreen.ContentOff), cyclopsSubNameScreen);
+        subNameTriggerWorkaround.enabled = false;
+        subNameTriggerWorkaround.Initialize(this, cyclopsSubNameScreen.animator, cyclopsSubNameScreen.ContentOn, nameof(CyclopsSubNameScreen.ContentOff), cyclopsSubNameScreen, 3.0f + playerRadius, liveMixin.IsAlive);
 
         CyclopsLightingPanel cyclopsLightingPanel = transform.GetComponentInChildren<CyclopsLightingPanel>(true);
         TriggerWorkaround lightingTriggerWorkaround = cyclopsLightingPanel.gameObject.AddComponent<TriggerWorkaround>();
-        lightingTriggerWorkaround.Initialize(this, cyclopsLightingPanel.uiPanel, cyclopsLightingPanel.ButtonsOn, nameof(CyclopsLightingPanel.ButtonsOff), cyclopsLightingPanel);
+        lightingTriggerWorkaround.enabled = false;
+        lightingTriggerWorkaround.Initialize(this, cyclopsLightingPanel.uiPanel, cyclopsLightingPanel.ButtonsOn, nameof(CyclopsLightingPanel.ButtonsOff), cyclopsLightingPanel, 3.217f + playerRadius);
+
+        triggerWorkarounds = [subNameTriggerWorkaround, lightingTriggerWorkaround];
+        if (subRoot.playerInside)
+        {
+            foreach (TriggerWorkaround workaround in triggerWorkarounds)
+            {
+                workaround.enabled = true;
+            }
+        }
     }
 }

@@ -18,6 +18,7 @@ public class PlayerManager(PlayerModelManager playerModelManager, PlayerVitalsMa
     private readonly PlayerVitalsManager playerVitalsManager = playerVitalsManager;
     private readonly FMODWhitelist fmodWhitelist = fmodWhitelist;
     private readonly Dictionary<SessionId, RemotePlayer> sessionsById = [];
+    private readonly HashSet<GameObject> cachedPlayerObjects = [];
     public readonly Dictionary<SessionId, PendingJoin> PendingJoins = [];
 
     public OnCreateDelegate OnCreate;
@@ -44,17 +45,24 @@ public class PlayerManager(PlayerModelManager playerModelManager, PlayerVitalsMa
         return sessionsById.Values;
     }
 
+    /// <summary>
+    /// Returns a reusable set of all active player GameObjects. Callers must not mutate or store the returned set.
+    /// </summary>
     public HashSet<GameObject> GetAllPlayerObjects()
     {
-        HashSet<GameObject> remotePlayerObjects = GetAll()
-                                                  .Select(player => player.Body)
-                                                  .Where(body => body != null)
-                                                  .ToSet();
-        if (Player.mainObject != null)
+        cachedPlayerObjects.Clear();
+        foreach (RemotePlayer player in sessionsById.Values)
         {
-            remotePlayerObjects.Add(Player.mainObject);
+            if (player.Body)
+            {
+                cachedPlayerObjects.Add(player.Body);
+            }
         }
-        return remotePlayerObjects;
+        if (Player.mainObject)
+        {
+            cachedPlayerObjects.Add(Player.mainObject);
+        }
+        return cachedPlayerObjects;
     }
 
     public RemotePlayer Create(PlayerContext playerContext)
