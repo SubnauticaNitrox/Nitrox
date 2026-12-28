@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -28,7 +29,7 @@ public sealed partial class EnergyMixin_SpawnBatteryAsync_Patch : NitroxPatch, I
                                             .Advance(1)
                                             .Insert([
                                                 new CodeInstruction(OpCodes.Ldloc_2),
-                                                new CodeInstruction(OpCodes.Call, Reflect.Method(() => GenerateNitroxId(default)))
+                                                new CodeInstruction(OpCodes.Call, ((Action<GameObject>)GenerateNitroxId).Method)
                                             ])
                                             .InstructionEnumeration();
     }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -26,7 +27,7 @@ public sealed partial class ConstructorInput_OnCraftingBeginAsync_Patch : Nitrox
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
         return new CodeMatcher(instructions).MatchStartForward([
-                                                new CodeMatch(OpCodes.Call, Reflect.Method(() => CrafterLogic.NotifyCraftEnd(default, default)))
+                                                new CodeMatch(OpCodes.Call, ((Action<GameObject, TechType>)CrafterLogic.NotifyCraftEnd).Method)
                                             ])
                                             .Advance(1)
                                             .Insert([
@@ -34,7 +35,7 @@ public sealed partial class ConstructorInput_OnCraftingBeginAsync_Patch : Nitrox
                                                 new CodeInstruction(OpCodes.Ldloc_2),
                                                 new CodeInstruction(OpCodes.Ldarg_0),
                                                 new CodeInstruction(OpCodes.Ldfld, TARGET_METHOD.DeclaringType.GetField("techType", BindingFlags.Instance | BindingFlags.Public)),
-                                                new CodeInstruction(OpCodes.Call, Reflect.Method(() => Callback(default, default, default)))
+                                                new CodeInstruction(OpCodes.Call, ((Action<ConstructorInput, GameObject, TechType>)Callback).Method)
                                             ])
                                             .InstructionEnumeration();
     }

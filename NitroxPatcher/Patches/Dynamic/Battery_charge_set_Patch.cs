@@ -1,4 +1,3 @@
-using System;
 using System.Reflection;
 using Nitrox.Model.DataStructures;
 using NitroxClient.GameLogic;
@@ -11,17 +10,24 @@ public sealed partial class Battery_charge_set_Patch : NitroxPatch, IDynamicPatc
 
     public static void Prefix(Battery __instance, out float __state)
     {
-        __state = __instance.charge;
+        __state = __instance._charge;
     }
 
     public static void Postfix(Battery __instance, float __state)
     {
+        float current = __instance._charge;
+        if (current == __state)
+        {
+            return;
+        }
+
         // Broadcast update once per integer change, or when depleting to exact 0
-        bool crossedInteger = Math.Abs(Math.Floor(__state) - Math.Floor(__instance.charge)) > 0d;
-        bool hitZero = __instance.charge <= 0f && __state > 0f;
-        if ((crossedInteger || hitZero) && __instance.TryGetNitroxId(out NitroxId id))
+        if ((CrossedInteger() || HitZero()) && __instance.TryGetNitroxId(out NitroxId id))
         {
             Resolve<Entities>().EntityMetadataChangedThrottled(__instance, id);
         }
+
+        bool CrossedInteger() => (int)__state != (int)current;
+        bool HitZero() => current <= 0f && __state > 0f;
     }
 }

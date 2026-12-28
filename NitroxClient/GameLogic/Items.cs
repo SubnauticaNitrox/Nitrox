@@ -256,7 +256,7 @@ public class Items
                     TechTag techTag = prefab.gameObject.GetComponent<TechTag>();
                     TechType techType = techTag ? techTag.type : TechType.None;
 
-                    if (BatteryChildEntityHelper.batteryTechTypes.Contains(techType))
+                    if (BatteryChildEntityHelper.BatteryTechTypes.Contains(techType))
                     {
                         continue;
                     }

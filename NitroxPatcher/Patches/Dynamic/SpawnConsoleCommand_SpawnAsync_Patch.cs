@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -28,12 +29,12 @@ public sealed partial class SpawnConsoleCommand_SpawnAsync_Patch : NitroxPatch, 
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
         return new CodeMatcher(instructions).MatchStartForward([
-                                                new CodeMatch(OpCodes.Call, Reflect.Method(() => CrafterLogic.NotifyCraftEnd(default, default)))
+                                                new CodeMatch(OpCodes.Call, ((Action<GameObject, TechType>)CrafterLogic.NotifyCraftEnd).Method)
                                             ])
                                             .Advance(1)
                                             .Insert([
                                                 new CodeInstruction(OpCodes.Dup),
-                                                new CodeInstruction(OpCodes.Call, Reflect.Method(() => Callback(default)))
+                                                new CodeInstruction(OpCodes.Call, ((Action<GameObject>)Callback).Method)
                                             ])
                                             .InstructionEnumeration();
     }

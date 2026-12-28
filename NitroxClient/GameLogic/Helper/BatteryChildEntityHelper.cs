@@ -11,7 +11,8 @@ namespace NitroxClient.GameLogic.Helper;
 
 public static class BatteryChildEntityHelper
 {
-    internal static readonly List<TechType> batteryTechTypes = [
+    internal static readonly HashSet<TechType> BatteryTechTypes =
+    [
         TechType.Battery,
         TechType.LithiumIonBattery,
         TechType.PowerCell,
