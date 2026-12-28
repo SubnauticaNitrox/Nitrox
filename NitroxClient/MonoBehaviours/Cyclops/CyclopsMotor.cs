@@ -89,7 +89,6 @@ public partial class CyclopsMotor : GroundMotor
         airAcceleration = reference.airAcceleration;
         jumpHeight = reference.jumpHeight;
         SetEnabled(false);
-        RecalculateConstants();
     }
 
     public void SetCyclops(NitroxCyclops nitroxCyclops, SubRoot subRoot, CyclopsPawn pawn)
@@ -98,6 +97,7 @@ public partial class CyclopsMotor : GroundMotor
         virtualAxis = nitroxCyclops.Virtual.axis;
         sub = subRoot;
         Pawn = pawn;
+        RecalculateConstants();
     }
 
     public override Vector3 UpdateMove()
@@ -129,7 +129,8 @@ public partial class CyclopsMotor : GroundMotor
 
         Player.main.footStepSounds.groundMoveable = groundMotor;
         Player.main.playerController.groundController = groundMotor;
-        if (Player.main.playerController.activeController is GroundMotor)
+        // Switch activeController immediately when entering a Cyclops (even from underwater) so UnderwaterMotor doesn't re-enable rb collisions until the next FixedUpdate
+        if (toggled || Player.main.playerController.activeController is GroundMotor)
         {
             Player.main.playerController.activeController = groundMotor;
         }

@@ -94,23 +94,12 @@ public partial class CyclopsMotor
         return Position + Center - Up * (Height * 0.5f - Radius);
     }
 
-    public override void SetControllerHeight(float height, float cameraOffset)
-    {
-        base.SetControllerHeight(height, cameraOffset);
-        RecalculateConstants();
-    }
-
-    public override void SetControllerRadius(float radius)
-    {
-        base.SetControllerRadius(radius);
-        RecalculateConstants();
-    }
-
     private void RecalculateConstants()
     {
-        Vector3 scale = transform.lossyScale;
-        Height = controller.height * scale.y;
-        Radius = controller.radius * Mathf.Max(Mathf.Max(scale.x, scale.y), scale.z);
-        SkinWidth = controller.skinWidth;
+        // Match Pawn.Controller since Move() sweeps the pawn capsule (not Player's disabled CharacterController).
+        Vector3 scale = Pawn.Handle.transform.lossyScale;
+        Height = Pawn.Controller.height * scale.y;
+        Radius = Pawn.Controller.radius * Mathf.Max(Mathf.Max(scale.x, scale.y), scale.z);
+        SkinWidth = Pawn.Controller.skinWidth;
     }
 }
