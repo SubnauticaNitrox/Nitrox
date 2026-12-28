@@ -11,6 +11,7 @@ using Nitrox.Server.Subnautica.Models.AppEvents;
 using Nitrox.Server.Subnautica.Models.Communication;
 using Nitrox.Server.Subnautica.Models.GameLogic.Bases;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
+using Nitrox.Server.Subnautica.Models.GameLogic.PictureFrames;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Server.Subnautica.Models.Resources.Parsers;
 
@@ -31,7 +32,8 @@ internal sealed class JoiningManager(
     LootSpawnerResource lootSpawnerResource,
     SessionSettings sessionSettings,
     IOptions<SubnauticaServerOptions> options,
-    ILogger<JoiningManager> logger)
+    ILogger<JoiningManager> logger,
+    PictureFrameStorageService pictureFrameStorageService)
     : ISessionCleaner
 {
     private readonly IPacketSender packetSender = packetSender;
@@ -48,6 +50,7 @@ internal sealed class JoiningManager(
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly LootSpawnerResource lootSpawnerResource = lootSpawnerResource;
     private readonly SessionSettings sessionSettings = sessionSettings;
+    private readonly PictureFrameStorageService pictureFrameStorageService = pictureFrameStorageService;
 
     private readonly ThreadSafeQueue<SessionId> joinQueue = new();
     private readonly Lock queueLocker = new(); // Necessary to avoid race conditions between JoinQueueLoop and AddToJoinQueue
@@ -219,7 +222,12 @@ internal sealed class JoiningManager(
             sessionSettings,
             player.InPrecursor,
             player.DisplaySurfaceWater,
-            options.Value.MarkDeathPointsWithBeacon
+            options.Value.MarkDeathPointsWithBeacon,
+            options.Value.PictureFrameSync,
+            options.Value.PictureFrameMaxDimension,
+            options.Value.PictureFrameMaxBytes,
+            options.Value.PictureFrameJpegQuality,
+            pictureFrameStorageService.GetTotalBytes()
         );
 
         await packetSender.SendPacketAsync(initialPlayerSync, player.SessionId);
