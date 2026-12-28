@@ -2,18 +2,31 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
+using NitroxClient.GameLogic.PlayerLogic;
 using NitroxClient.MonoBehaviours.Cyclops;
 using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-/// For some reason, when a creature attacks a Cyclops, its main rigidbody is sometimes not properly detected by the raycasts.
+/// Prevents creatures from dealing melee damage to remote players that cannot be attacked.
+/// Also, for some reason, when a creature attacks a Cyclops, its main rigidbody is sometimes not properly detected by the raycasts.
 /// Thus we change the target check (when it's a Cyclops) to also check if the collider is part of the target cyclops.
 /// </summary>
 public sealed partial class MeleeAttack_CanDealDamageTo_Patch : NitroxPatch, IDynamicPatch
 {
     internal static readonly MethodInfo TARGET_METHOD = Reflect.Method((MeleeAttack t) => t.CanDealDamageTo(default));
+
+    public static bool Prefix(GameObject target, ref bool __result)
+    {
+        if (target && target.TryGetComponent(out RemotePlayerIdentifier remotePlayerIdentifier) && !remotePlayerIdentifier.RemotePlayer.CanBeAttacked())
+        {
+            __result = false;
+            return false;
+        }
+
+        return true;
+    }
 
     /*
      * REPLACE:

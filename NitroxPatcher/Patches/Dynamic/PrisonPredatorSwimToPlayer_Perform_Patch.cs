@@ -11,10 +11,10 @@ public sealed partial class PrisonPredatorSwimToPlayer_Perform_Patch : NitroxPat
     internal static readonly MethodInfo TARGET_METHOD = Reflect.Method((PrisonPredatorSwimToPlayer t) => t.Perform(default, default, default));
 
     /// <summary>
-    /// Replace all the method with our custom <see cref="Perform(PrisonPredatorSwimToPlayer, Creature, float)"/>
-    /// 
-    /// Original method does hardcode Player.main usage and doesn't use any "GameObject" or Target abstraction as in other <see cref="CreatureAction"/>
-    /// So we need to rewrite <see cref="PrisonPredatorSwimToPlayer.Evaluate(Creature, float)"/> to use the same logic as <see cref="PrisonPredatorSwimToPlayer.Perform(Creature, float)"/>"/>
+    /// Replace all the method with our custom <see cref="Perform(PrisonPredatorSwimToPlayer, Creature, float)"/>.
+    ///
+    /// Original method hardcodes Player.main usage and doesn't use any "GameObject" or Target abstraction as in other <see cref="CreatureAction"/>.
+    /// So we need to rewrite <see cref="PrisonPredatorSwimToPlayer.Perform(Creature, float, float)"/> to query the nearest valid player via <see cref="PrisonPredatorSwimToPlayer_Evaluate_Patch.GetNearestTarget"/>.
     /// </summary>
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
@@ -27,20 +27,16 @@ public sealed partial class PrisonPredatorSwimToPlayer_Perform_Patch : NitroxPat
 
     public static void Perform(PrisonPredatorSwimToPlayer instance, Creature creature, float time)
     {
-        LastTarget lastTarget = creature.GetComponent<LastTarget>();
-        if (!lastTarget)
+        if (time <= instance.timeNextSwim)
         {
-            Log.Error($"[{nameof(PrisonPredatorSwimToPlayer_Perform_Patch)}]: Creature {creature} does not have a LastTarget component.");
             return;
         }
 
-        Transform targetTransform = lastTarget.target ? lastTarget.target.transform : null;
-        if (targetTransform && time > instance.timeNextSwim)
+        GameObject? target = PrisonPredatorSwimToPlayer_Evaluate_Patch.GetNearestTarget(instance, creature);
+        if (target)
         {
             instance.timeNextSwim = time + instance.swimInterval;
-            instance.swimBehaviour.SwimTo(targetTransform.position, instance.swimVelocity);
+            instance.swimBehaviour.SwimTo(target.transform.position, instance.swimVelocity);
         }
-
-        lastTarget.UnlockTarget();
     }
 }
