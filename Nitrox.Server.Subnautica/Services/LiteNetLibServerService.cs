@@ -45,7 +45,7 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
         this.taskQueueService = taskQueueService;
         this.logger = logger;
         listener = new EventBasedNetListener();
-        server = new NetManager(listener, NitroxEnvironment.IsReleaseMode ? new Crc32cLayer() : null)
+        server = new NetManager(listener, new Crc32cLayer())
         {
             UseNativeSockets = true,
             IPv6Enabled = true
