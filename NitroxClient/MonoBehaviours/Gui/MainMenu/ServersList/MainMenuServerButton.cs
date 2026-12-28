@@ -172,7 +172,7 @@ public class MainMenuServerButton : MonoBehaviour
             return;
         }
 
-        IPEndPoint endpoint = ResolveIPEndPoint(serverIp, serverPort);
+        IPEndPoint? endpoint = ResolveIPEndPoint(serverIp, serverPort);
         if (endpoint == null)
         {
             Log.InGame($"{Language.main.Get("Nitrox_UnableToConnect")}: {serverIp}:{serverPort}");
@@ -183,10 +183,15 @@ public class MainMenuServerButton : MonoBehaviour
         await JoinServerBackend.StartMultiplayerClientAsync(endpoint.Address, endpoint.Port);
     }
 
-    private static IPEndPoint ResolveIPEndPoint(string serverIp, int serverPort)
+    internal static IPEndPoint? ResolveIPEndPoint(string serverIp, int serverPort)
     {
+        if (serverPort is < 1 or > IPEndPoint.MaxPort)
+        {
+            return null;
+        }
+
         UriHostNameType hostType = Uri.CheckHostName(serverIp);
-        IPAddress address;
+        IPAddress? address;
         switch (hostType)
         {
             case UriHostNameType.IPv4:
@@ -202,14 +207,14 @@ public class MainMenuServerButton : MonoBehaviour
 
         return address != null ? new IPEndPoint(address, serverPort) : null;
 
-        static IPAddress ResolveHostName(string hostname, int serverPort)
+        static IPAddress? ResolveHostName(string hostname, int serverPort)
         {
             try
             {
                 IPHostEntry hostEntry = Dns.GetHostEntry(hostname);
                 return hostEntry.AddressList[0];
             }
-            catch (SocketException ex)
+            catch (Exception ex)
             {
                 Log.ErrorSensitive(ex, "Unable to resolve the address {hostname}:{serverPort}", hostname, serverPort);
                 return null;

@@ -1,5 +1,6 @@
 using System;
-using System.Linq;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using DiscordGameSDKWrapper;
 using Nitrox.Model;
 using Nitrox.Model.Constants;
@@ -119,7 +120,7 @@ public class DiscordClient : MonoBehaviour
         Invoke(nameof(StartDiscordHook), RETRY_INTERVAL);
     }
 
-    private void ActivityJoin(string secret)
+    private static void ActivityJoin(string secret)
     {
         Log.Info("[Discord] Joining Server");
 
@@ -130,16 +131,46 @@ public class DiscordClient : MonoBehaviour
             return;
         }
 
-        string[] splitSecret = secret.Split(':');
-        string ip = string.Join(":", splitSecret.Take(splitSecret.Length - 1));
-        string port = splitSecret.Last();
-
-        if (int.TryParse(port, out int portInt))
+        if (!TryParseJoinSecret(secret, out string? ip, out ushort port))
         {
-            Log.Error($"[Discord] Port from received secret can't be parsed as int: {port}");
+            Log.Error($"[Discord] Received invalid join secret: {secret}");
             return;
         }
-        MainMenuServerButton.OpenJoinServerMenuAsync(ip, portInt).ContinueWithHandleError(true);
+
+        MainMenuServerButton.OpenJoinServerMenuAsync(ip, port).ContinueWithHandleError(true);
+    }
+
+    internal static bool TryParseJoinSecret([NotNullWhen(true)] string? secret, [NotNullWhen(true)] out string? ip, out ushort port)
+    {
+        ip = null;
+        port = 0;
+
+        if (string.IsNullOrWhiteSpace(secret))
+        {
+            return false;
+        }
+
+        int colonIndex = secret.LastIndexOf(':');
+        if (colonIndex == -1)
+        {
+            return false;
+        }
+
+        string firstPart = secret[..colonIndex];
+        if (string.IsNullOrWhiteSpace(firstPart))
+        {
+            return false;
+        }
+
+        if (ushort.TryParse(secret[(colonIndex + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out port) && port > 0)
+        {
+            ip = firstPart;
+            return true;
+        }
+
+        ip = null;
+        port = 0;
+        return false;
     }
 
     private void ActivityJoinRequest(ref User user)
