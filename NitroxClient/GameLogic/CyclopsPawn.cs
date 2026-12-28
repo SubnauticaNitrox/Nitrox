@@ -97,6 +97,12 @@ public class CyclopsPawn
         {
             Handle.transform.localRotation = RealObject.transform.localRotation;
         }
+
+        // Push the teleported pose to PhysX so the next Move() doesn't snap back to the old position
+        if (!Physics.autoSyncTransforms)
+        {
+            Physics.SyncTransforms();
+        }
     }
 
     public void MaintainPosition()

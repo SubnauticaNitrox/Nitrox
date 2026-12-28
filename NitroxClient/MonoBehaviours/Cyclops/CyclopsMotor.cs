@@ -9,6 +9,10 @@ namespace NitroxClient.MonoBehaviours.Cyclops;
 /// </summary>
 public partial class CyclopsMotor : GroundMotor
 {
+    /// <summary>
+    /// <see cref="Time.deltaTime"/> capped at 50ms (20 FPS floor) to avoid tunneling through walls on frame hitches
+    /// </summary>
+    private static float deltaTime => Mathf.Min(Time.deltaTime, 0.05f);
     private Transform? body;
     private NitroxCyclops? cyclops;
     private SubRoot? sub;
@@ -17,7 +21,6 @@ public partial class CyclopsMotor : GroundMotor
 
     private Transform virtualAxis;
     private WorldForces worldForces;
-    private bool isPhysicsSyncActive;
 
     public static CyclopsMotor Main { get; private set; }
 
@@ -25,7 +28,6 @@ public partial class CyclopsMotor : GroundMotor
     public GroundMotor ActualMotor { get; private set; }
 
     public Vector3 Up => virtualAxis.up;
-    public float DeltaTime => Time.fixedDeltaTime;
 
     public new void Awake()
     {
@@ -43,7 +45,7 @@ public partial class CyclopsMotor : GroundMotor
         playerController = GetComponent<PlayerController>();
         worldForces = GetComponent<WorldForces>();
 
-        body = Player.mainObject.transform.Find("body");
+        body = transform.Find("body");
     }
 
     public void OnDestroy()
@@ -144,18 +146,14 @@ public partial class CyclopsMotor : GroundMotor
 
         if (isEnabled)
         {
-            rb.isKinematic = false;
+            // Keep kinematic so PlayerController runs UpdateMove() in Update() instead of FixedUpdate()
+            rb.isKinematic = true;
             Player.wantInterpolate = false;
             rb.detectCollisions = false;
             worldForces.lockInterpolation = true;
             worldForces.enabled = false;
             controller.detectCollisions = false;
             Player.mainCollider.isTrigger = true;
-            if (!isPhysicsSyncActive)
-            {
-                UWE.Utils.EnterPhysicsSyncSection();
-                isPhysicsSyncActive = true;
-            }
         }
         else
         {
@@ -166,11 +164,6 @@ public partial class CyclopsMotor : GroundMotor
             worldForces.enabled = true;
             controller.detectCollisions = true;
             Player.mainCollider.isTrigger = false;
-            if (isPhysicsSyncActive)
-            {
-                UWE.Utils.ExitPhysicsSyncSection();
-                isPhysicsSyncActive = false;
-            }
         }
 
         Pawn?.SetReference();
@@ -188,7 +181,7 @@ public partial class CyclopsMotor : GroundMotor
         Vector3 beforePosition = Pawn.Position;
 
         Vector3 velocity = new(horizontalVelocity.x, verticalVelocity.y, horizontalVelocity.z);
-        Vector3 movementThisFrame = velocity * DeltaTime;
+        Vector3 movementThisFrame = velocity * deltaTime;
 
         float step = Mathf.Max(Pawn.Controller.stepOffset, Mathf.Sqrt(movementThisFrame.x * movementThisFrame.x + movementThisFrame.z * movementThisFrame.z));
         if (grounded)
@@ -204,7 +197,7 @@ public partial class CyclopsMotor : GroundMotor
         CheckGrounded(Collision, verticalDot <= 0f);
 
         Vector3 velocityXZ = velocity._X0Z();
-        Vector3 instantVelocity = (Pawn.Position - beforePosition) / DeltaTime;
+        Vector3 instantVelocity = deltaTime > 0f ? (Pawn.Position - beforePosition) / deltaTime : velocity;
         if (instantVelocity.sqrMagnitude <= 0.2f)
         {
             instantVelocity = velocity;
@@ -258,7 +251,8 @@ public partial class CyclopsMotor : GroundMotor
         else if (previouslyGrounded)
         {
             SendMessage("OnFall", SendMessageOptions.DontRequireReceiver);
-            Pawn.Handle.transform.localPosition += step * Up;
+            // Undo the downward step sweep via Move() so PhysX stays synced without calling SyncTransforms()
+            Pawn.Controller.Move(step * Up);
         }
 
         return cyclops.transform.rotation * latestVelocity;
@@ -284,7 +278,7 @@ public partial class CyclopsMotor : GroundMotor
 
         if (!grounded)
         {
-            verticalMove = -gravity * Up * DeltaTime;
+            verticalMove = -gravity * Up * deltaTime;
             verticalMove.y = Mathf.Max(verticalMove.y, -movement.maxFallSpeed);
         }
         if (grounded || allowMidAirJumping || flyCheatEnabled)
@@ -369,7 +363,7 @@ public partial class CyclopsMotor : GroundMotor
             latestVelocity.y = 0f;
         }
 
-        float maxSpeed = GetMaxAcceleration(grounded) * DeltaTime;
+        float maxSpeed = GetMaxAcceleration(grounded) * deltaTime;
 
         Vector3 difference = velocity - latestVelocity;
         if (difference.sqrMagnitude > maxSpeed * maxSpeed)
