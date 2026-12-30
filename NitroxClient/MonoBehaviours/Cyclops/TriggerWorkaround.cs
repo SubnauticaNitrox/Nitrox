@@ -12,8 +12,11 @@ namespace NitroxClient.MonoBehaviours.Cyclops;
 /// </remarks>
 public class TriggerWorkaround : MonoBehaviour
 {
-    private const float DETECTION_RANGE = 5f;
+    private const float CHECK_INTERVAL = 0.1f;
     private const string ANIMATOR_PARAM = "PanelActive";
+
+    private float detectionRangeSqr;
+    private bool initialized;
     private bool playerIn;
 
     private NitroxCyclops cyclops;
@@ -21,25 +24,47 @@ public class TriggerWorkaround : MonoBehaviour
     private Action onEnterCallback;
     private string onExitInvokeCallback;
     private MonoBehaviour targetBehaviour;
+    private Func<bool> canEnterPredicate;
+    private Transform cachedTransform;
+    private Transform playerTransform;
 
-    public void Initialize(NitroxCyclops cyclops, Animator animator, Action onEnterCallback, string onExitInvokeCallback, MonoBehaviour targetBehaviour)
+    public void Initialize(NitroxCyclops cyclops, Animator animator, Action onEnterCallback, string onExitInvokeCallback, MonoBehaviour targetBehaviour, float detectionRange, Func<bool> canEnterPredicate = null)
     {
         this.cyclops = cyclops;
         this.animator = animator;
         this.onEnterCallback = onEnterCallback;
         this.onExitInvokeCallback = onExitInvokeCallback;
         this.targetBehaviour = targetBehaviour;
+        this.canEnterPredicate = canEnterPredicate;
+        detectionRangeSqr = detectionRange * detectionRange;
+        cachedTransform = transform;
+        playerTransform = Player.main.transform;
+        initialized = true;
+    }
+
+    public void OnEnable()
+    {
+        if (initialized && !IsInvoking(nameof(CheckProximity)))
+        {
+            InvokeRepeating(nameof(CheckProximity), 0f, CHECK_INTERVAL);
+        }
+    }
+
+    public void OnDisable()
+    {
+        CancelInvoke(nameof(CheckProximity));
+        ExitPanel();
     }
 
     /// <summary>
     /// Code adapted from <see cref="CyclopsSubNameScreen.OnTriggerEnter"/> and <see cref="CyclopsSubNameScreen.OnTriggerExit"/>
     /// </summary>
-    public void Update()
+    private void CheckProximity()
     {
         // Virtual is not null only when the local player is aboard
-        if (cyclops.Virtual && Vector3.Distance(Player.main.transform.position, transform.position) < DETECTION_RANGE)
+        if (cyclops.Virtual && (playerTransform.position - cachedTransform.position).sqrMagnitude < detectionRangeSqr)
         {
-            if (!playerIn)
+            if (!playerIn && (canEnterPredicate == null || canEnterPredicate()))
             {
                 playerIn = true;
                 animator.SetBool(ANIMATOR_PARAM, true);
@@ -49,10 +74,23 @@ public class TriggerWorkaround : MonoBehaviour
             return;
         }
 
-        if (playerIn)
+        ExitPanel();
+    }
+
+    private void ExitPanel()
+    {
+        if (!playerIn)
         {
-            playerIn = false;
+            return;
+        }
+
+        playerIn = false;
+        if (animator && animator.isActiveAndEnabled)
+        {
             animator.SetBool(ANIMATOR_PARAM, false);
+        }
+        if (targetBehaviour)
+        {
             targetBehaviour.Invoke(onExitInvokeCallback, 0.5f);
         }
     }

@@ -11,6 +11,7 @@ public sealed partial class CyclopsHelmHUDManager_StopPiloting_Patch : NitroxPat
     public static void Postfix(CyclopsHelmHUDManager __instance)
     {
         __instance.hudActive = true;
+        __instance.canvasGroup.interactable = false;
 
         if (__instance.subRoot.TryGetIdOrWarn(out NitroxId id))
         {

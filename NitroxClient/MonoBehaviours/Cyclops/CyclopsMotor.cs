@@ -9,6 +9,10 @@ namespace NitroxClient.MonoBehaviours.Cyclops;
 /// </summary>
 public partial class CyclopsMotor : GroundMotor
 {
+    /// <summary>
+    /// <see cref="Time.deltaTime"/> capped at 50ms (20 FPS floor) to avoid tunneling through walls on frame hitches
+    /// </summary>
+    private static float deltaTime => Mathf.Min(Time.deltaTime, 0.05f);
     private Transform? body;
     private NitroxCyclops? cyclops;
     private SubRoot? sub;
@@ -18,14 +22,22 @@ public partial class CyclopsMotor : GroundMotor
     private Transform virtualAxis;
     private WorldForces worldForces;
 
+    public static CyclopsMotor Main { get; private set; }
+
     public CyclopsPawn Pawn { get; set; }
     public GroundMotor ActualMotor { get; private set; }
 
     public Vector3 Up => virtualAxis.up;
-    public float DeltaTime => Time.fixedDeltaTime;
 
     public new void Awake()
     {
+        if (Main)
+        {
+            Log.Error($"Another instance of {nameof(CyclopsMotor)} is already running. Deleting the current one.");
+            Destroy(this);
+            return;
+        }
+        Main = this;
         controller = GetComponent<CharacterController>();
         controller.enabled = false;
 
@@ -33,7 +45,15 @@ public partial class CyclopsMotor : GroundMotor
         playerController = GetComponent<PlayerController>();
         worldForces = GetComponent<WorldForces>();
 
-        body = Player.mainObject.transform.Find("body");
+        body = transform.Find("body");
+    }
+
+    public void OnDestroy()
+    {
+        if (Main == this)
+        {
+            Main = null;
+        }
     }
 
     public override void SetEnabled(bool enabled)
@@ -69,7 +89,6 @@ public partial class CyclopsMotor : GroundMotor
         airAcceleration = reference.airAcceleration;
         jumpHeight = reference.jumpHeight;
         SetEnabled(false);
-        RecalculateConstants();
     }
 
     public void SetCyclops(NitroxCyclops nitroxCyclops, SubRoot subRoot, CyclopsPawn pawn)
@@ -78,6 +97,7 @@ public partial class CyclopsMotor : GroundMotor
         virtualAxis = nitroxCyclops.Virtual.axis;
         sub = subRoot;
         Pawn = pawn;
+        RecalculateConstants();
     }
 
     public override Vector3 UpdateMove()
@@ -109,7 +129,8 @@ public partial class CyclopsMotor : GroundMotor
 
         Player.main.footStepSounds.groundMoveable = groundMotor;
         Player.main.playerController.groundController = groundMotor;
-        if (Player.main.playerController.activeController is GroundMotor)
+        // Switch activeController immediately when entering a Cyclops (even from underwater) so UnderwaterMotor doesn't re-enable rb collisions until the next FixedUpdate
+        if (toggled || Player.main.playerController.activeController is GroundMotor)
         {
             Player.main.playerController.activeController = groundMotor;
         }
@@ -126,14 +147,14 @@ public partial class CyclopsMotor : GroundMotor
 
         if (isEnabled)
         {
-            rb.isKinematic = false;
+            // Keep kinematic so PlayerController runs UpdateMove() in Update() instead of FixedUpdate()
+            rb.isKinematic = true;
             Player.wantInterpolate = false;
             rb.detectCollisions = false;
             worldForces.lockInterpolation = true;
             worldForces.enabled = false;
             controller.detectCollisions = false;
             Player.mainCollider.isTrigger = true;
-            UWE.Utils.EnterPhysicsSyncSection();
         }
         else
         {
@@ -144,7 +165,6 @@ public partial class CyclopsMotor : GroundMotor
             worldForces.enabled = true;
             controller.detectCollisions = true;
             Player.mainCollider.isTrigger = false;
-            UWE.Utils.ExitPhysicsSyncSection();
         }
 
         Pawn?.SetReference();
@@ -162,7 +182,7 @@ public partial class CyclopsMotor : GroundMotor
         Vector3 beforePosition = Pawn.Position;
 
         Vector3 velocity = new(horizontalVelocity.x, verticalVelocity.y, horizontalVelocity.z);
-        Vector3 movementThisFrame = velocity * DeltaTime;
+        Vector3 movementThisFrame = velocity * deltaTime;
 
         float step = Mathf.Max(Pawn.Controller.stepOffset, Mathf.Sqrt(movementThisFrame.x * movementThisFrame.x + movementThisFrame.z * movementThisFrame.z));
         if (grounded)
@@ -178,7 +198,7 @@ public partial class CyclopsMotor : GroundMotor
         CheckGrounded(Collision, verticalDot <= 0f);
 
         Vector3 velocityXZ = velocity._X0Z();
-        Vector3 instantVelocity = (Pawn.Position - beforePosition) / DeltaTime;
+        Vector3 instantVelocity = deltaTime > 0f ? (Pawn.Position - beforePosition) / deltaTime : velocity;
         if (instantVelocity.sqrMagnitude <= 0.2f)
         {
             instantVelocity = velocity;
@@ -232,7 +252,8 @@ public partial class CyclopsMotor : GroundMotor
         else if (previouslyGrounded)
         {
             SendMessage("OnFall", SendMessageOptions.DontRequireReceiver);
-            Pawn.Handle.transform.localPosition += step * Up;
+            // Undo the downward step sweep via Move() so PhysX stays synced without calling SyncTransforms()
+            Pawn.Controller.Move(step * Up);
         }
 
         return cyclops.transform.rotation * latestVelocity;
@@ -258,7 +279,7 @@ public partial class CyclopsMotor : GroundMotor
 
         if (!grounded)
         {
-            verticalMove = -gravity * Up * DeltaTime;
+            verticalMove = -gravity * Up * deltaTime;
             verticalMove.y = Mathf.Max(verticalMove.y, -movement.maxFallSpeed);
         }
         if (grounded || allowMidAirJumping || flyCheatEnabled)
@@ -343,7 +364,7 @@ public partial class CyclopsMotor : GroundMotor
             latestVelocity.y = 0f;
         }
 
-        float maxSpeed = GetMaxAcceleration(grounded) * DeltaTime;
+        float maxSpeed = GetMaxAcceleration(grounded) * deltaTime;
 
         Vector3 difference = velocity - latestVelocity;
         if (difference.sqrMagnitude > maxSpeed * maxSpeed)
@@ -368,6 +389,6 @@ public partial class CyclopsMotor : GroundMotor
     private new bool TooSteep()
     {
         float dotUp = Vector3.Dot(groundNormal, Up);
-        return dotUp <= Mathf.Cos(controller.slopeLimit * Mathf.Deg2Rad);
+        return dotUp <= Mathf.Cos(Pawn.Controller.slopeLimit * Mathf.Deg2Rad);
     }
 }

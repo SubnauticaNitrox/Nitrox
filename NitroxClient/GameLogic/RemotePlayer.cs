@@ -1,6 +1,10 @@
 using System.Collections.Generic;
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures.GameLogic;
+using Nitrox.Model.GameLogic.FMOD;
+using Nitrox.Model.GameLogic.PlayerAnimation;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.Subnautica.MultiplayerSession;
 using NitroxClient.GameLogic.HUD;
 using NitroxClient.GameLogic.PlayerLogic;
 using NitroxClient.GameLogic.PlayerLogic.PlayerModel;
@@ -10,16 +14,12 @@ using NitroxClient.MonoBehaviours;
 using NitroxClient.MonoBehaviours.Cyclops;
 using NitroxClient.MonoBehaviours.Gui.HUD;
 using NitroxClient.MonoBehaviours.Vehicles;
-using Nitrox.Model.GameLogic.FMOD;
-using Nitrox.Model.GameLogic.PlayerAnimation;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic;
-using Nitrox.Model.Subnautica.MultiplayerSession;
 using UnityEngine;
 using UWE;
 
 namespace NitroxClient.GameLogic;
 
-public class RemotePlayer : INitroxPlayer
+public class RemotePlayer(PlayerContext playerContext, PlayerModelManager playerModelManager, PlayerVitalsManager playerVitalsManager, FMODWhitelist fmodWhitelist, TimeManager timeManager) : INitroxPlayer
 {
     /// <summary>
     /// Marks <see cref="Player.mainObject"/> and every <see cref="Body"/> so they can be precisely queried (e.g. by sea dragons).
@@ -28,13 +28,14 @@ public class RemotePlayer : INitroxPlayer
     public const EcoTargetType PLAYER_ECO_TARGET_TYPE = (EcoTargetType)5050;
 
     private static readonly int animatorPlayerIn = Animator.StringToHash("player_in");
-
-    private readonly PlayerModelManager playerModelManager;
-    private readonly PlayerVitalsManager playerVitalsManager;
-    private readonly FMODWhitelist fmodWhitelist;
+    private readonly PlayerModelManager playerModelManager = playerModelManager;
+    private readonly PlayerVitalsManager playerVitalsManager = playerVitalsManager;
+    private readonly FMODWhitelist fmodWhitelist = fmodWhitelist;
+    private readonly TimeManager timeManager = timeManager;
     private List<IEquipmentVisibilityHandler> equipmentVisibilityHandlers = [];
+    private float lastCyclopsMoveTime = -1f;
 
-    public PlayerContext PlayerContext { get; }
+    public PlayerContext PlayerContext { get; } = playerContext;
     public GameObject? Body { get; private set; }
     public GameObject PlayerModel { get; private set; }
     public Rigidbody RigidBody { get; private set; }
@@ -61,14 +62,6 @@ public class RemotePlayer : INitroxPlayer
     public readonly Event<RemotePlayer> PlayerDisconnectEvent = new();
 
     public CyclopsPawn Pawn { get; set; }
-
-    public RemotePlayer(PlayerContext playerContext, PlayerModelManager playerModelManager, PlayerVitalsManager playerVitalsManager, FMODWhitelist fmodWhitelist)
-    {
-        PlayerContext = playerContext;
-        this.playerModelManager = playerModelManager;
-        this.playerVitalsManager = playerVitalsManager;
-        this.fmodWhitelist = fmodWhitelist;
-    }
 
     public void InitializeGameObject(GameObject playerBody)
     {
@@ -117,6 +110,7 @@ public class RemotePlayer : INitroxPlayer
         {
             Pawn?.Unregister();
             Pawn = null;
+            lastCyclopsMoveTime = -1f;
         });
 
         PlayerDeathEvent.AddHandler(Body, _ =>
@@ -160,9 +154,10 @@ public class RemotePlayer : INitroxPlayer
         float teleportThreshold = MovementHelper.GetTeleportThreshold(velocity.magnitude);
         MovementHelper.TeleportIfTooFar(Body.transform, RigidBody, position, bodyRotation, teleportThreshold);
 
-        AnimationController.AimingRotation = aimingRotation;
+        // Use the sender's actual velocity for animations so turning isn't skewed by the lagged RigidBody position delta
+        AnimationController.Velocity = velocity;
         AnimationController.UpdatePlayerAnimations = true;
-        AnimationController.Velocity = MovementHelper.GetCorrectedVelocity(position, velocity, Body.transform.position, Time.fixedDeltaTime);
+        RigidBody.velocity = MovementHelper.GetCorrectedVelocity(position, velocity, Body.transform.position, Time.fixedDeltaTime);
 
         // If in a subroot the position will be relative to the subroot
         if (SubRoot && SubRoot.isBase)
@@ -174,7 +169,7 @@ public class RemotePlayer : INitroxPlayer
             aimingRotation = vehicleAngle * aimingRotation;
         }
 
-        RigidBody.velocity = AnimationController.Velocity;
+        AnimationController.AimingRotation = aimingRotation;
         RigidBody.angularVelocity = MovementHelper.GetCorrectedAngularVelocity(bodyRotation, Vector3.zero, Body.transform.rotation, Time.fixedDeltaTime);
     }
 
@@ -189,7 +184,21 @@ public class RemotePlayer : INitroxPlayer
 
         AnimationController.AimingRotation = localRotation;
         AnimationController.UpdatePlayerAnimations = true;
-        AnimationController.Velocity = (localPosition - Pawn.Handle.transform.localPosition) / Time.fixedDeltaTime;
+
+        float now = (float)timeManager.RealTimeElapsed;
+        float dt = lastCyclopsMoveTime < 0f ? 0f : now - lastCyclopsMoveTime;
+        if (dt > 0.001f && dt < 0.5f)
+        {
+            Vector3 localVelocity = (localPosition - Pawn.Handle.transform.localPosition) / dt;
+            // Convert to world space so AnimationController's transform.rotation^-1 cancels out the Cyclops rotation
+            AnimationController.Velocity = SubRoot ? SubRoot.transform.rotation * localVelocity : localVelocity;
+            lastCyclopsMoveTime = now;
+        }
+        else if (dt >= 0.5f || lastCyclopsMoveTime < 0f)
+        {
+            AnimationController.Velocity = Vector3.zero;
+            lastCyclopsMoveTime = now;
+        }
 
         Pawn.Handle.transform.localPosition = localPosition;
         Pawn.Handle.transform.localRotation = localRotation;
@@ -254,6 +263,7 @@ public class RemotePlayer : INitroxPlayer
             // Unregister from previous cyclops
             Pawn?.Unregister();
             Pawn = null;
+            lastCyclopsMoveTime = -1f;
 
             if (newSubRoot)
             {
