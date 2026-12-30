@@ -5,7 +5,6 @@ using System.Threading;
 using LiteNetLib;
 using LiteNetLib.Layers;
 using LiteNetLib.Utils;
-using Nitrox.Model.Core;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.Debuggers;
 using NitroxClient.MonoBehaviours;
@@ -47,7 +46,7 @@ public class LiteNetLibClient : IClient
         };
 
 
-        client = new NetManager(listener, NitroxEnvironment.IsReleaseMode ? new Crc32cLayer() : null)
+        client = new NetManager(listener, new Crc32cLayer())
         {
             UpdateTime = 15,
             ChannelsCount = (byte)typeof(Packet.UdpChannelId).GetEnumValues().Length,
