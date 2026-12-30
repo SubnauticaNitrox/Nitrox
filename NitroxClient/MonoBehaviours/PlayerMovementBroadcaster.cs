@@ -1,20 +1,21 @@
+using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours.Cyclops;
-using Nitrox.Model.Packets;
-using Nitrox.Model.Subnautica.DataStructures;
-using Nitrox.Model.Subnautica.Packets;
 using UnityEngine;
 
 namespace NitroxClient.MonoBehaviours;
 
 public class PlayerMovementBroadcaster : MonoBehaviour
 {
+    private static PlayerCinematicController activeCinematic;
     private LocalPlayer localPlayer;
+    private IPacketSender packetSender;
 
     public void Awake()
     {
         localPlayer = this.Resolve<LocalPlayer>();
+        packetSender = this.Resolve<IPacketSender>();
     }
 
     public void Update()
@@ -34,24 +35,31 @@ public class PlayerMovementBroadcaster : MonoBehaviour
             return;
         }
 
-        if (BroadcastPlayerInCyclopsMovement())
+        Player player = Player.main;
+        bool isPiloting = player.isPiloting;
+        if (!isPiloting && BroadcastPlayerInCyclopsMovement())
         {
             return;
         }
 
-        if (Player.main.isPiloting)
+        if (activeCinematic && !activeCinematic.cinematicModeActive)
+        {
+            activeCinematic = null;
+        }
+
+        if (isPiloting || activeCinematic)
         {
             return;
         }
 
-        Vector3 currentPosition = Player.main.transform.position;
-        Vector3 playerVelocity = Player.main.playerController.velocity;
+        Vector3 currentPosition = player.transform.position;
+        Vector3 playerVelocity = player.playerController.velocity;
 
         // IDEA: possibly only CameraRotation is of interest, because bodyrotation is extracted from that.
         Quaternion bodyRotation = MainCameraControl.main.viewModel.transform.rotation;
-        Quaternion aimingRotation = Player.main.camRoot.GetAimingTransform().rotation;
+        Quaternion aimingRotation = player.camRoot.GetAimingTransform().rotation;
 
-        SubRoot subRoot = Player.main.GetCurrentSub();
+        SubRoot subRoot = player.GetCurrentSub();
 
         // If in a subroot the position will be relative to the subroot
         if (subRoot)
@@ -71,13 +79,19 @@ public class PlayerMovementBroadcaster : MonoBehaviour
 
     private bool BroadcastPlayerInCyclopsMovement()
     {
-        if (!Player.main.isPiloting && Player.main.TryGetComponent(out CyclopsMotor cyclopsMotor) && cyclopsMotor.Pawn != null)
+        CyclopsPawn pawn = CyclopsMotor.Main.Pawn;
+        if (pawn != null)
         {
-            Transform pawnTransform = cyclopsMotor.Pawn.Handle.transform;
-            PlayerInCyclopsMovement packet = new(this.Resolve<LocalPlayer>().SessionId.Value, pawnTransform.localPosition.ToDto(), pawnTransform.localRotation.ToDto());
-            this.Resolve<IPacketSender>().Send(packet);
+            Transform pawnTransform = pawn.Handle.transform;
+            PlayerInCyclopsMovement packet = new(localPlayer.SessionId.Value, pawnTransform.localPosition.ToDto(), pawnTransform.localRotation.ToDto());
+            packetSender.Send(packet);
             return true;
         }
         return false;
+    }
+
+    public static void SuppressWhileCinematicActive(PlayerCinematicController controller)
+    {
+        activeCinematic = controller;
     }
 }

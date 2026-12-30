@@ -13,7 +13,7 @@ namespace NitroxClient.GameLogic;
 public class CyclopsPawn
 {
     private static readonly List<CharacterController> controllers = [];
-    public static readonly int PLAYER_LAYER = 1 << LayerMask.NameToLayer("Player");
+    public static readonly int PLAYER_LAYER = LayerMask.NameToLayer("Player");
 
     private readonly INitroxPlayer player;
     private readonly NitroxCyclops cyclops;
@@ -42,7 +42,7 @@ public class CyclopsPawn
         {
             isLocalPlayer = true;
             RealObject = Player.mainObject;
-            CyclopsMotor cyclopsMotor = Player.mainObject.GetComponent<CyclopsMotor>();
+            CyclopsMotor cyclopsMotor = CyclopsMotor.Main;
             MaintainPredicate = () => cyclopsMotor.canControl && !Player.main.isPiloting;
         }
         else if (player is RemotePlayer remotePlayer)
@@ -60,12 +60,10 @@ public class CyclopsPawn
         GroundMotor groundMotor = Player.main.GetComponent<GroundMotor>();
         CharacterController reference = Player.main.GetComponent<CharacterController>();
 
-        Handle = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        Handle.layer = 1 << PLAYER_LAYER;
-        Handle.name = name;
+        Handle = new GameObject(name);
+        Handle.layer = PLAYER_LAYER;
         Handle.transform.parent = virtualTransform;
         Handle.transform.localPosition = localPosition;
-        GameObject.DestroyImmediate(Handle.GetComponent<Collider>());
 
         Controller = Handle.AddComponent<CharacterController>();
         Controller.height = playerController.standheight - playerController.cameraOffset;
@@ -98,6 +96,12 @@ public class CyclopsPawn
         if (!isLocalPlayer)
         {
             Handle.transform.localRotation = RealObject.transform.localRotation;
+        }
+
+        // Push the teleported pose to PhysX so the next Move() doesn't snap back to the old position
+        if (!Physics.autoSyncTransforms)
+        {
+            Physics.SyncTransforms();
         }
     }
 
