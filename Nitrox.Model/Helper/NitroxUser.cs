@@ -173,4 +173,10 @@ public static class NitroxUser
         gamePath = Path.GetFullPath(path);
         GamePlatform = platform ?? GamePlatforms.GetPlatformByGameDir(path);
     }
+
+    public static void ClearGamePathAndPlatform()
+    {
+        gamePath = string.Empty;
+        GamePlatform = null;
+    }
 }
