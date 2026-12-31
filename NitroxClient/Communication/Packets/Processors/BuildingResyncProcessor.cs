@@ -36,7 +36,7 @@ internal sealed class BuildingResyncProcessor(Entities entities, EntityMetadataM
     }
 
     /// <summary>
-    ///     Destroys manually ghosts, modules, interior pieces and vehicles of a base
+    ///     Destroys manually ghosts, modules, interior pieces, scanner rooms and vehicles of a base
     /// </summary>
     /// <remarks>
     ///     This is the destructive way of clearing the base, if the base isn't modified consequently, IBaseModuleGeometry
@@ -48,7 +48,7 @@ internal sealed class BuildingResyncProcessor(Entities entities, EntityMetadataM
         {
             Transform child = @base.transform.GetChild(i);
             if (child.GetComponent<IBaseModule>().AliveOrNull() || child.GetComponent<Constructable>() ||
-                child.GetComponent<PlaceTool>())
+                child.GetComponent<PlaceTool>() || child.GetComponent<MapRoomFunctionality>())
             {
                 UnityEngine.Object.Destroy(child.gameObject);
             }
@@ -158,7 +158,7 @@ internal sealed class BuildingResyncProcessor(Entities entities, EntityMetadataM
             switch (childEntity)
             {
                 case MapRoomEntity mapRoomEntity:
-                    yield return InteriorPieceEntitySpawner.RestoreMapRoom(@base, mapRoomEntity);
+                    yield return InteriorPieceEntitySpawner.RestoreMapRoom(@base, mapRoomEntity, entities);
                     break;
                 case BaseLeakEntity baseLeakEntity:
                     yield return entities.SpawnEntityAsync(baseLeakEntity, true);

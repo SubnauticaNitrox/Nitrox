@@ -186,6 +186,15 @@ public partial class BuildingHandler : MonoBehaviour
         // misevaluated to -1 if the local client was to start editing this base
         EnsureTracker(placeBase.FormerGhostId).ResetToId(0);
         BasesCooldown[placeBase.FormerGhostId] = DateTimeOffset.UtcNow;
+
+        // Specific case : just a scanner room built as a base
+        if (constructableBase.techType == TechType.BaseMapRoom &&
+            BuildUtils.TryTransferIdFromGhostToModule(baseGhost, placeBase.FormerGhostId, constructableBase, out GameObject moduleObject))
+        {
+            // TryTransferIdFromGhostToModule assigns the mapRoomId deterministically if it's the first piece of the base
+            NitroxId mapRoomId = placeBase.FormerGhostId.Increment();
+            yield return BuildingPostSpawner.ApplyPostSpawner(moduleObject, mapRoomId);
+        }
     }
 
     public IEnumerator UpdatePlacedBase(UpdateBase updateBase)
