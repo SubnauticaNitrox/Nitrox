@@ -179,6 +179,6 @@ public class InteriorPieceEntitySpawner : EntitySpawner<InteriorPieceEntity>
         }
         NitroxEntity.SetNewId(mapRoomFunctionality.gameObject, mapRoomEntity.Id);
 
-        yield return entities.SpawnBatchAsync(mapRoomEntity.ChildEntities.ToList(), true);
+        yield return entities.SpawnBatchAsync([.. mapRoomEntity.ChildEntities], true);
     }
 }

@@ -191,7 +191,9 @@ public partial class BuildingHandler : MonoBehaviour
         if (constructableBase.techType == TechType.BaseMapRoom &&
             BuildUtils.TryTransferIdFromGhostToModule(baseGhost, placeBase.FormerGhostId, constructableBase, out GameObject moduleObject))
         {
-            yield return BuildingPostSpawner.ApplyPostSpawner(moduleObject, placeBase.FormerGhostId);
+            // TryTransferIdFromGhostToModule assigns the mapRoomId deterministically if it's the first piece of the base
+            NitroxId mapRoomId = placeBase.FormerGhostId.Increment();
+            yield return BuildingPostSpawner.ApplyPostSpawner(moduleObject, mapRoomId);
         }
     }
 
