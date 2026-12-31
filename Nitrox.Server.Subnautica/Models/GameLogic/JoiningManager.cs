@@ -184,7 +184,7 @@ internal sealed class JoiningManager(
 
         playerService.Get<EntityProperty>(sessionId).Value = isBrandNewPlayer ? await SetupNewPlayerEntityAsync() : await RespawnExistingEntityAsync();
         List<GlobalRootEntity> globalRootEntities = worldEntityManager.GetGlobalRootEntities(true);
-        bool isFirstPlayer = playerService.GetPlayersWithGameEntityCount() == 1; // == 0 is impossible since the current player is always initialized.
+        bool isFirstPlayer = playerService.GetCountOfPlayersWithEntity() == 1; // == 0 is impossible since the current player is always initialized.
 
         InitialPlayerSync initialPlayerSync = new(
             playerService.Get<GameObjectIdProperty>(sessionId).Value,

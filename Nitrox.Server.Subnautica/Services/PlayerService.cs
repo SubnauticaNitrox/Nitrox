@@ -292,7 +292,7 @@ internal sealed partial class PlayerService(
         }
     }
 
-    public int GetPlayersWithGameEntityCount() => GetAll<EntityProperty>().Count(p => p.Property.Value != null);
+    public int GetCountOfPlayersWithEntity() => GetAll<EntityProperty>().Count(p => p.Property.Value != null);
 
     /// <summary>
     ///     Sets a property for everyone (offline or online) to the given value.

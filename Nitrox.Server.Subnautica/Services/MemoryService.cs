@@ -26,7 +26,7 @@ internal sealed class MemoryService(ILogger<MemoryService> logger) : QueuingBack
     {
         const long MIN_EXPECTED_MEM_CHANGE = 1024 * 1024 * 10; // 10 MiB
         const int STARTING_RETRIES = 3;
-        const int MAX_ITERATIONS = 50;
+        const int MAX_ITERATIONS = 200;
 
         long curMem = Environment.WorkingSet;
         int retries = STARTING_RETRIES;

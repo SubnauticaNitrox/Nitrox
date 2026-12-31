@@ -82,14 +82,6 @@ internal sealed class SessionManager(ISessionCleaner.Trigger sessionCleanTrigger
         }
     }
 
-    public IEnumerable<Session> GetConnections()
-    {
-        lock (sessionLock)
-        {
-            return [..sessions.Values];
-        }
-    }
-
     public bool IsConnected(SessionId sessionId)
     {
         lock (sessionLock)
