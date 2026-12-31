@@ -133,6 +133,8 @@ public class GhostEntitySpawner : EntitySpawner<GhostEntity>
         {
             ghostTransform.parent = parent;
             MoveTransformToGhostEntity(ghostTransform, ghostEntity);
+            // The bounds were computed before the ghost was moved into its base, and a finished scanner room is found with them
+            ghostBase.RecomputeOccupiedBounds();
         }
 
         constructableBase.SetState(false, false);
