@@ -222,16 +222,10 @@ internal sealed class JoiningManager(
         {
             foreach (SessionId id in playerService.GetSessionsExcept(sessionId))
             {
-                PlayerContext context;
-                try
+                if (playerService.TryGet(id, out ContextProperty? context))
                 {
-                    context = playerService.Get<ContextProperty>(id).Value;
+                    yield return context.Value;
                 }
-                catch (InvalidOperationException)
-                {
-                    continue;
-                }
-                yield return context;
             }
         }
 

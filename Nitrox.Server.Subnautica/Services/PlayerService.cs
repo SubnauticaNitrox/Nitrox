@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -41,9 +42,9 @@ internal sealed partial class PlayerService(
     private readonly TaskCompletionSource loaded = new();
     private readonly ILogger<PlayerService> logger = logger;
     private readonly IOptions<SubnauticaServerOptions> options = options;
-    private readonly ThreadSafeDictionary<SessionId, PeerId> peerIdBySessionId = [];
     private readonly ThreadSafeDictionary<PeerId, Dictionary<Type, IPlayerProperty>> playerProperties = [];
-    private readonly ThreadSafeDictionary<SessionId, PlayerContext> reservations = [];
+    private readonly Lock stateLock = new();
+    private volatile SessionStates sessionStates = SessionStates.Empty;
 
     private readonly ThreadSafeDictionary<string, SessionId> reservedPlayerNames = [];
 
@@ -57,7 +58,7 @@ internal sealed partial class PlayerService(
     /// </summary>
     private uint latestPeerId;
 
-    public int ConnectedPlayerCount => peerIdBySessionId.Count;
+    public int ConnectedPlayerCount => sessionStates.PeerIds.Count;
 
     private string FilePath => Path.Combine(startOptions.Value.GetServerSavePath(), "PlayerData.json");
 
@@ -67,32 +68,18 @@ internal sealed partial class PlayerService(
     /// <summary>
     ///     True if the player is reserved and authenticated by the server as a valid player.
     /// </summary>
-    public PlayerContext? GetPlayerReservation(SessionId sessionId) => reservations.TryGetValue(sessionId, out PlayerContext player) ? player : null;
+    public PlayerContext? GetPlayerReservation(SessionId sessionId) => sessionStates.Reservations.TryGetValue(sessionId, out PlayerContext? player) ? player : null;
 
     /// <summary>
-    ///     Returns the sessions that have been reserved as a valid player.
+    ///     Returns an immutable, lock-free snapshot of the sessions that have been reserved as a valid player.
     /// </summary>
-    public StructEnumerator<SessionId, RentedArray<SessionId>> EnumerateSessionIds()
-    {
-        RentedArray<SessionId> sessions = reservations.GetKeysNoAlloc();
-        return new StructEnumerator<SessionId, RentedArray<SessionId>>(sessions.Value, sessions.RequiredSize, sessions);
-    }
+    public ImmutableArray<SessionId> GetSessionIds() => sessionStates.SessionIds;
 
     public IEnumerable<SessionId> GetSessionsWhereProperty<T>(Func<T, bool> predicate) where T : class, IPlayerProperty
     {
-        using RentedArray<SessionId> sessions = reservations.GetKeysNoAlloc();
-        foreach (SessionId sessionId in sessions)
+        foreach (SessionId sessionId in GetSessionIds())
         {
-            T property;
-            try
-            {
-                property = Get<T>(sessionId);
-            }
-            catch
-            {
-                continue;
-            }
-            if (predicate(property))
+            if (TryGet(sessionId, out T? property) && predicate(property))
             {
                 yield return sessionId;
             }
@@ -104,8 +91,7 @@ internal sealed partial class PlayerService(
     /// </summary>
     public IEnumerable<SessionId> GetSessionsExcept(SessionId excludedSessionId)
     {
-        using RentedArray<SessionId> sessions = reservations.GetKeysNoAlloc();
-        foreach (SessionId sessionId in sessions)
+        foreach (SessionId sessionId in GetSessionIds())
         {
             if (sessionId == excludedSessionId)
             {
@@ -156,15 +142,15 @@ internal sealed partial class PlayerService(
         // TODO: Better authentication than player name ...
         PeerId? assignedPlayerIdForSession = await TryGetPeerIdAsync(playerName);
 
-        PlayerContext playerContext = await CreateOrResetPlayerDataAsync(sessionId, assignedPlayerIdForSession, playerName, playerSettings);
+        (PeerId assignedPeerId, PlayerContext playerContext) = await CreateOrResetPlayerDataAsync(sessionId, assignedPlayerIdForSession, playerName, playerSettings);
 
-        if (Get<IsPermaDeathProperty>(sessionId).Value && options.Value.IsHardcore())
+        if (Get<IsPermaDeathProperty>(assignedPeerId).Value && options.Value.IsHardcore())
         {
             MultiplayerSessionReservationState rejectedState = MultiplayerSessionReservationState.REJECTED | MultiplayerSessionReservationState.HARDCORE_PLAYER_DEAD;
             return new MultiplayerSessionReservation(sessionId, rejectedState);
         }
 
-        reservations.Add(sessionId, playerContext);
+        AddSession(sessionId, assignedPeerId, playerContext);
 
         return new MultiplayerSessionReservation(sessionId);
     }
@@ -180,7 +166,7 @@ internal sealed partial class PlayerService(
         return false;
     }
 
-    public PeerId GetPeerId(SessionId sessionId) => peerIdBySessionId[sessionId];
+    public PeerId GetPeerId(SessionId sessionId) => sessionStates.PeerIds[sessionId];
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -264,11 +250,26 @@ internal sealed partial class PlayerService(
         {
             throw new ArgumentOutOfRangeException(nameof(sessionId), "Value must be more than zero");
         }
-        if (!peerIdBySessionId.TryGetValue(sessionId, out PeerId peerId))
+        if (!sessionStates.PeerIds.TryGetValue(sessionId, out PeerId peerId))
         {
             throw new InvalidOperationException($"Player properties are not yet initialized for {nameof(SessionId)} #{sessionId}");
         }
         return Get<T>(peerId);
+    }
+
+    public bool TryGet<T>(SessionId sessionId, [NotNullWhen(true)] out T? property) where T : class, IPlayerProperty
+    {
+        loaded.Task.GetAwaiter().GetResult();
+        if (sessionId.IsPlayer &&
+            sessionStates.PeerIds.TryGetValue(sessionId, out PeerId peerId) &&
+            playerProperties.TryGetValue(peerId, out Dictionary<Type, IPlayerProperty>? properties))
+        {
+            property = (T)properties[typeof(T)];
+            return true;
+        }
+
+        property = null;
+        return false;
     }
 
     /// <summary>
@@ -277,18 +278,12 @@ internal sealed partial class PlayerService(
     public IEnumerable<(SessionId SessionId, T Property)> GetAll<T>() where T : class, IPlayerProperty
     {
         loaded.Task.GetAwaiter().GetResult();
-        foreach (SessionId sessionId in EnumerateSessionIds())
+        foreach (SessionId sessionId in GetSessionIds())
         {
-            T property;
-            try
+            if (TryGet(sessionId, out T? property))
             {
-                property = Get<T>(sessionId);
+                yield return (sessionId, property);
             }
-            catch
-            {
-                continue;
-            }
-            yield return (sessionId, property);
         }
     }
 
@@ -305,10 +300,10 @@ internal sealed partial class PlayerService(
         }
     }
 
-    private async Task<PlayerContext> CreateOrResetPlayerDataAsync(SessionId sessionId, PeerId? existingPeerId, string playerName, PlayerSettings playerSettings)
+    private async Task<(PeerId PeerId, PlayerContext Context)> CreateOrResetPlayerDataAsync(SessionId sessionId, PeerId? existingPeerId, string playerName, PlayerSettings playerSettings)
     {
         await loaded.Task;
-        reservations.Remove(sessionId);
+        RemoveSession(sessionId);
 
         PeerId assignedPeerId;
         Dictionary<Type, IPlayerProperty> properties;
@@ -330,25 +325,23 @@ internal sealed partial class PlayerService(
         }
         logger.ZLogTrace($"Assigned peer id #{assignedPeerId} to session #{sessionId} - IsExistingPeer: {existingPeerId.HasValue}");
 
-        peerIdBySessionId[sessionId] = assignedPeerId;
-
         // Always reset "connected player properties" as by design.
         foreach (IPlayerProperty prop in properties.Values)
         {
-            if (prop is IConnectedPlayerProperty implProp)
+            if (prop is IConnectedPlayerProperty connectedProp)
             {
-                await implProp.ResetAsync();
+                await connectedProp.ResetAsync();
             }
         }
 
         // These properties are set on connect, so we do that here. Other properties are set later during gameplay, or have a proper default value.
-        Get<IsNewPlayerProperty>(sessionId).Value = !existingPeerId.HasValue;
-        Get<VisitCountProperty>(sessionId).Increment();
-        Get<SessionIdProperty>(sessionId).Value = sessionId;
-        Get<NameProperty>(sessionId).Value = playerName;
-        Get<IntroCinematicModeProperty>(sessionId).Value = existingPeerId.HasValue ? IntroCinematicMode.COMPLETED : IntroCinematicMode.LOADING;
-        Get<SettingsProperty>(sessionId).Value = playerSettings;
-        return Get<ContextProperty>(sessionId).Value;
+        Get<IsNewPlayerProperty>(assignedPeerId).Value = !existingPeerId.HasValue;
+        Get<VisitCountProperty>(assignedPeerId).Increment();
+        Get<SessionIdProperty>(assignedPeerId).Value = sessionId;
+        Get<NameProperty>(assignedPeerId).Value = playerName;
+        Get<IntroCinematicModeProperty>(assignedPeerId).Value = existingPeerId.HasValue ? IntroCinematicMode.COMPLETED : IntroCinematicMode.LOADING;
+        Get<SettingsProperty>(assignedPeerId).Value = playerSettings;
+        return (assignedPeerId, Get<ContextProperty>(assignedPeerId).Value);
     }
 
     private async Task<PeerId?> TryGetPeerIdAsync(string playerName)
@@ -364,10 +357,40 @@ internal sealed partial class PlayerService(
         return null;
     }
 
+    private void AddSession(SessionId sessionId, PeerId peerId, PlayerContext playerContext)
+    {
+        lock (stateLock)
+        {
+            SessionStates current = sessionStates;
+            Dictionary<SessionId, PlayerContext> nextReservations = [with(current.Reservations)];
+            nextReservations.Add(sessionId, playerContext);
+            Dictionary<SessionId, PeerId> nextPeerIds = [with(current.PeerIds)];
+            nextPeerIds.Add(sessionId, peerId);
+            sessionStates = new SessionStates(nextReservations, nextPeerIds, [.. nextReservations.Keys]);
+        }
+    }
+
+    private void RemoveSession(SessionId sessionId)
+    {
+        lock (stateLock)
+        {
+            SessionStates current = sessionStates;
+            if (!current.Reservations.ContainsKey(sessionId))
+            {
+                return;
+            }
+            Dictionary<SessionId, PlayerContext> nextReservations = [with(current.Reservations)];
+            nextReservations.Remove(sessionId);
+            Dictionary<SessionId, PeerId> nextPeerIds = [with(current.PeerIds)];
+            nextPeerIds.Remove(sessionId);
+            sessionStates = nextReservations.Count == 0 ?
+                SessionStates.Empty : new SessionStates(nextReservations, nextPeerIds, [.. nextReservations.Keys]);
+        }
+    }
+
     Task IEvent<ISessionCleaner.Args>.OnEventAsync(ISessionCleaner.Args args)
     {
-        reservations.Remove(args.Session.Id);
-        peerIdBySessionId.Remove(args.Session.Id);
+        RemoveSession(args.Session.Id);
 
         string? playerName = null;
         foreach (KeyValuePair<string, SessionId> pair in reservedPlayerNames)
@@ -393,12 +416,14 @@ internal sealed partial class PlayerService(
 
     async Task IEvent<ISaveState.Args>.OnEventAsync(ISaveState.Args args)
     {
-        JsonObject document = new();
-        JsonArray players = new();
+        JsonObject document = [];
+        JsonArray players = [];
         foreach (KeyValuePair<PeerId, Dictionary<Type, IPlayerProperty>> keyValuePair in playerProperties)
         {
-            JsonObject player = new();
-            player.Add("Id", JsonSerializer.SerializeToNode(keyValuePair.Key, jsonOptions));
+            JsonObject player = new()
+            {
+                { "Id", JsonSerializer.SerializeToNode(keyValuePair.Key, jsonOptions) }
+            };
             foreach (IGrouping<string, IPlayerProperty> grouping in keyValuePair.Value.Values
                                                                                 .Select(p => new
                                                                                 {
@@ -410,7 +435,7 @@ internal sealed partial class PlayerService(
                                                                                 .Select(p => p.Prop)
                                                                                 .GroupBy(p => p.GetGroupName()))
             {
-                JsonObject? group = grouping.Key != "" ? new JsonObject() : null;
+                JsonObject? group = grouping.Key != "" ? [] : null;
                 foreach (IPlayerProperty property in grouping)
                 {
                     if (property is IConnectedPlayerProperty)
@@ -431,5 +456,13 @@ internal sealed partial class PlayerService(
         document.Add("Players", players);
         await using FileStream jsonStream = File.Create(FilePath);
         await JsonSerializer.SerializeAsync(jsonStream, document, jsonOptions);
+    }
+
+    private sealed record SessionStates(
+        Dictionary<SessionId, PlayerContext> Reservations,
+        Dictionary<SessionId, PeerId> PeerIds,
+        ImmutableArray<SessionId> SessionIds)
+    {
+        public static readonly SessionStates Empty = new([], [], []);
     }
 }

@@ -155,7 +155,7 @@ internal sealed class EntitySimulation(IPacketSender packetSender, EntityRegistr
 
         foreach (SessionId sessionId in sessionIds)
         {
-            if (!playerService.Get<VisibleCellsProperty>(sessionId).CanSee(entity))
+            if (!playerService.TryGet(sessionId, out VisibleCellsProperty? visibleCells) || !visibleCells.CanSee(entity))
             {
                 continue;
             }
@@ -174,7 +174,7 @@ internal sealed class EntitySimulation(IPacketSender packetSender, EntityRegistr
                 }
             }
 
-            logger.ZLogTrace($"Player {playerService.Get<NameProperty>(sessionId).Value} has taken over simulating {id}");
+            logger.ZLogTrace($"Player {(playerService.TryGet(sessionId, out NameProperty? name) ? name.Value : $"#{sessionId}")} has taken over simulating {id}");
             return true;
 
         }

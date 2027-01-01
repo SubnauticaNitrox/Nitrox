@@ -20,14 +20,27 @@ internal sealed class FootstepPacketProcessor(PlayerService playerService, FmodS
             footstepAudioRange = soundData.Radius;
         }
 
-        foreach (SessionId player in playerService.EnumerateSessionIds())
+        if (!playerService.TryGet(context.Sender, out PositionProperty? senderPosition) ||
+            !playerService.TryGet(context.Sender, out SubRootIdProperty? senderSubRoot))
         {
-            if (NitroxVector3.Distance(playerService.Get<PositionProperty>(player).Value, playerService.Get<PositionProperty>(context.Sender).Value) >= footstepAudioRange ||
-                player == context.Sender)
+            return;
+        }
+
+        foreach (SessionId player in playerService.GetSessionIds())
+        {
+            if (player == context.Sender)
             {
                 continue;
             }
-            if (playerService.Get<SubRootIdProperty>(player).Value == playerService.Get<SubRootIdProperty>(context.Sender).Value)
+            if (!playerService.TryGet(player, out PositionProperty? targetPosition))
+            {
+                continue;
+            }
+            if (NitroxVector3.Distance(targetPosition.Value, senderPosition.Value) >= footstepAudioRange)
+            {
+                continue;
+            }
+            if (playerService.TryGet(player, out SubRootIdProperty? targetSubRoot) && targetSubRoot.Value == senderSubRoot.Value)
             {
                 await context.SendAsync(footstepPacket, player);
             }

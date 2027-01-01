@@ -3,7 +3,6 @@ using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
-using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Server.Subnautica.Models.PlayerProperties.Connected;
@@ -41,10 +40,10 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerService playerService
         }
 
         SpawnEntities spawnEntities = new(entity, simulatedEntities, packet.RequireRespawn);
-        foreach (SessionId sessionId in playerService.EnumerateSessionIds())
+        foreach (SessionId sessionId in playerService.GetSessionIds())
         {
             bool isOtherPlayer = sessionId != context.Sender;
-            if (isOtherPlayer && playerService.Get<VisibleCellsProperty>(sessionId).CanSee(entity))
+            if (isOtherPlayer && playerService.TryGet(sessionId, out VisibleCellsProperty? visibleCells) && visibleCells.CanSee(entity))
             {
                 await context.SendAsync(spawnEntities, sessionId);
             }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Nitrox.Model.Core;
 
 namespace Nitrox.Server.Subnautica.Models.PlayerProperties.Core;
@@ -31,4 +32,9 @@ internal interface IPlayerPropProvider
     ///     If no session data is available for the given session id.
     /// </exception>
     public T Get<T>(SessionId sessionId) where T : class, IPlayerProperty;
+
+    /// <summary>
+    ///     Tries to get a player property for the session id without throwing if the session has disconnected.
+    /// </summary>
+    public bool TryGet<T>(SessionId sessionId, [NotNullWhen(true)] out T? property) where T : class, IPlayerProperty;
 }

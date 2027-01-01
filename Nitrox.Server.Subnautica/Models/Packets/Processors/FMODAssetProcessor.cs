@@ -21,18 +21,24 @@ internal sealed class FMODAssetProcessor(PlayerService playerService, FmodServic
             return;
         }
 
-        foreach (SessionId player in playerService.EnumerateSessionIds())
+        SubRootIdProperty? senderSubRoot = null;
+        if (!soundData.IsGlobal && !playerService.TryGet(context.Sender, out senderSubRoot))
         {
-            float distance = NitroxVector3.Distance(playerService.Get<PositionProperty>(player).Value, packet.Position);
-            if (player == context.Sender)
+            return;
+        }
+
+        foreach (SessionId player in playerService.GetSessionIds())
+        {
+            if (player == context.Sender || !playerService.TryGet(player, out PositionProperty? position))
             {
                 continue;
             }
+            float distance = NitroxVector3.Distance(position.Value, packet.Position);
             if (distance > soundData.Radius)
             {
                 continue;
             }
-            if (soundData.IsGlobal || playerService.Get<SubRootIdProperty>(player).Value == playerService.Get<SubRootIdProperty>(context.Sender).Value)
+            if (soundData.IsGlobal || (playerService.TryGet(player, out SubRootIdProperty? targetSubRoot) && targetSubRoot.Value == senderSubRoot!.Value))
             {
                 packet.Volume = SoundHelper.CalculateVolume(distance, soundData.Radius, packet.Volume);
                 await context.SendAsync(packet, player);

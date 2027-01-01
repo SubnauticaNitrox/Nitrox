@@ -5,7 +5,6 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.Serialization;
-using Nitrox.Model.Helper;
 
 namespace Nitrox.Model.DataStructures
 {
@@ -187,16 +186,6 @@ namespace Nitrox.Model.DataStructures
             lock (locker)
             {
                 return dictionary.TryGetValue(key, out value);
-            }
-        }
-
-        public RentedArray<TKey> GetKeysNoAlloc()
-        {
-            lock (locker)
-            {
-                RentedArray<TKey> result = new(dictionary.Count);
-                dictionary.Keys.CopyTo(result.Value, 0);
-                return result;
             }
         }
 

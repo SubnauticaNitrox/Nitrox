@@ -36,7 +36,10 @@ internal abstract class TransmitIfCanSeePacketProcessor<T>(PlayerService playerS
 
         foreach (SessionId player in playerService.GetSessionsExcept(context.Sender))
         {
-            VisibleCellsProperty visibleCellsProperty = playerService.Get<VisibleCellsProperty>(player);
+            if (!playerService.TryGet(player, out VisibleCellsProperty? visibleCellsProperty))
+            {
+                continue;
+            }
             bool all = true;
             foreach (Entity entity in entities)
             {

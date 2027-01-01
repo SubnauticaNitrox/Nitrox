@@ -50,7 +50,7 @@ internal sealed class BanCommand(PlayerService playerService, SessionManager ses
     private async Task BanAddressAsync(ICommandContext context, IPAddress ip, TimeSpan duration, string? reason, string? playerName = null)
     {
         List<SessionId> sessionsOnTargetIp = [];
-        foreach (SessionId sessionId in playerService.EnumerateSessionIds())
+        foreach (SessionId sessionId in playerService.GetSessionIds())
         {
             if (ip.Equals(sessionManager.GetEndPoint(sessionId)?.Address))
             {
@@ -67,17 +67,19 @@ internal sealed class BanCommand(PlayerService playerService, SessionManager ses
         }
 
         SessionId? outranking = null;
+        string? outrankingName = null;
         foreach (SessionId sessionId in sessionsOnTargetIp)
         {
-            if (context.Permissions <= playerService.Get<PermissionsProperty>(sessionId).Value)
+            if (playerService.TryGet(sessionId, out PermissionsProperty? perms) && context.Permissions <= perms.Value)
             {
                 outranking = sessionId;
+                outrankingName = playerService.TryGet(sessionId, out NameProperty? name) ? name.Value : null;
                 break;
             }
         }
         if (outranking.HasValue)
         {
-            await context.ReplyAsync($"You're not allowed to ban {playerService.Get<NameProperty>(outranking.Value).Value} #{outranking.Value}");
+            await context.ReplyAsync($"You're not allowed to ban {outrankingName ?? "unknown"} #{outranking.Value}");
             return;
         }
 
@@ -89,9 +91,9 @@ internal sealed class BanCommand(PlayerService playerService, SessionManager ses
                 player = id;
                 break;
             }
-            if (player.HasValue)
+            if (player.HasValue && playerService.TryGet(player.Value, out NameProperty? privatePlayerName))
             {
-                await context.ReplyAsync($"Player '{playerService.Get<NameProperty>(player.Value).Value}' connected with a private IP address and can't be banned");
+                await context.ReplyAsync($"Player '{privatePlayerName.Value}' connected with a private IP address and can't be banned");
             }
             else
             {
@@ -100,7 +102,7 @@ internal sealed class BanCommand(PlayerService playerService, SessionManager ses
             return;
         }
 
-        playerName ??= sessionsOnTargetIp.Count == 1 ? playerService.Get<NameProperty>(sessionsOnTargetIp[0]).Value : null;
+        playerName ??= sessionsOnTargetIp.Count == 1 && playerService.TryGet(sessionsOnTargetIp[0], out NameProperty? singleName) ? singleName.Value : null;
         reason = reason?.Trim();
         await ban.BanAsync(ip, duration, context.OriginName, reason, playerName);
         foreach (SessionId player in sessionsOnTargetIp)

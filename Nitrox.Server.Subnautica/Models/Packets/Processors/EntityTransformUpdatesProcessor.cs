@@ -26,7 +26,7 @@ internal sealed class EntityTransformUpdatesProcessor(PlayerService playerServic
     private Dictionary<SessionId, List<EntityTransformUpdates.EntityTransformUpdate>> InitializeVisibleUpdateMapWithOtherPlayers(SessionId simulatingPlayer)
     {
         Dictionary<SessionId, List<EntityTransformUpdates.EntityTransformUpdate>> visibleUpdatesByPlayer = [];
-        foreach (SessionId player in playerService.EnumerateSessionIds())
+        foreach (SessionId player in playerService.GetSessionIds())
         {
             if (!player.Equals(simulatingPlayer))
             {
@@ -55,7 +55,7 @@ internal sealed class EntityTransformUpdatesProcessor(PlayerService playerServic
 
             foreach (KeyValuePair<SessionId, List<EntityTransformUpdates.EntityTransformUpdate>> playerUpdates in visibleUpdatesByPlayer)
             {
-                if (playerService.Get<VisibleCellsProperty>(playerUpdates.Key).CanSee(worldEntity))
+                if (playerService.TryGet(playerUpdates.Key, out VisibleCellsProperty? visibleCells) && visibleCells.CanSee(worldEntity))
                 {
                     playerUpdates.Value.Add(update);
                 }
