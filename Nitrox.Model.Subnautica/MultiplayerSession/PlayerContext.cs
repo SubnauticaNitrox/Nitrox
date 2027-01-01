@@ -22,9 +22,6 @@ public class PlayerContext(
     public string PlayerName { get; } = playerName;
     public SessionId SessionId { get; } = sessionId;
 
-    /// <summary>
-    ///     Use PeerId instead.
-    /// </summary>
     public NitroxId PlayerNitroxId { get; } = playerNitroxId;
 
     public bool WasBrandNewPlayer { get; } = wasBrandNewPlayer;
