@@ -16,5 +16,6 @@ public class ThermalPlantMetadataProcessor : EntityMetadataProcessor<ThermalPlan
 
         // temperature is a ratchet value in the base game (only ever increases), so we never want to apply a lower value here
         thermalPlant.temperature = Mathf.Max(thermalPlant.temperature, metadata.Temperature);
+        thermalPlant.powerSource.power = metadata.Power;
     }
 }
