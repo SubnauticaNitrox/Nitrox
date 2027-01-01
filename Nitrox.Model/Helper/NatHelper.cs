@@ -86,7 +86,7 @@ public static class NatHelper
             {
                 return ExceptionToCode(ex);
             }
-        }, CreateMapping(port, port, protocol, description), ct).ConfigureAwait(false);
+        }, CreateMapping(port, port, protocol, description), ct, ResultCodes.UNKNOWN_ERROR).ConfigureAwait(false);
     }
 
     private static ResultCodes ExceptionToCode(MappingException exception) => exception.ErrorCode switch
@@ -129,18 +129,18 @@ public static class NatHelper
 
         public static async Task<TResult> GetFirstAsync<TResult>(Func<INatDevice, Task<TResult>> predicate) => await GetFirstAsync(static (device, p) => p(device), predicate);
 
-        public static async Task<TResult> GetFirstAsync<TResult, TExtraParam>(Func<INatDevice, TExtraParam, Task<TResult>> predicate, TExtraParam parameter, CancellationToken ct = default)
+        public static async Task<TResult> GetFirstAsync<TResult, TExtraParam>(Func<INatDevice, TExtraParam, Task<TResult>> predicate, TExtraParam parameter, CancellationToken ct = default, TResult fallback = default)
         {
             if (ct.IsCancellationRequested)
             {
-                return default;
+                return fallback;
             }
 
             // Start NAT discovery (if it hasn't started yet).
             Task<IEnumerable<INatDevice>> discoverTask = DiscoverAsync();
             if (discoverTask.IsCompleted && discoveredDevices.IsEmpty)
             {
-                return default;
+                return fallback;
             }
 
             // Progressively handle devices until first not-null/true result or when discovery times out.
@@ -165,7 +165,7 @@ public static class NatHelper
                 {
                     if (ct.IsCancellationRequested)
                     {
-                        return default;
+                        return fallback;
                     }
                     if (handledDevices.TryAdd(pair.Key, pair.Value))
                     {
@@ -178,7 +178,7 @@ public static class NatHelper
                 }
             } while (!ct.IsCancellationRequested && !discoverTask.IsCompleted);
 
-            return default;
+            return fallback;
         }
 
         private static async Task<IEnumerable<INatDevice>> DiscoveryUncachedAsync(int timeoutInMs, int timeoutNoMoreDevicesMs)

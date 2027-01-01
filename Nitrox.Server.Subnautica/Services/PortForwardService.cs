@@ -17,7 +17,7 @@ internal class PortForwardService(IOptionsMonitor<SubnauticaServerOptions> optio
 {
     private readonly string portMappingDescription = $"Nitrox server with process id {Environment.ProcessId}";
     private readonly ILogger<PortForwardService> logger = logger;
-    private readonly ConcurrentDictionary<ushort, bool> openedPorts = [];
+    private readonly ConcurrentDictionary<ushort, bool> trackedPorts = [];
     private readonly IOptionsMonitor<SubnauticaServerOptions> optionsProvider = optionsProvider;
 
     private readonly Channel<PortForwardAction> portForwardChannel = Channel.CreateBounded<PortForwardAction>(new BoundedChannelOptions(10)
@@ -39,24 +39,26 @@ internal class PortForwardService(IOptionsMonitor<SubnauticaServerOptions> optio
             {
                 switch (action)
                 {
-                    case { Open: true, Port: var port } when !openedPorts.ContainsKey(port):
-                        await OpenPortAsync(port, stoppingToken);
-                        openedPorts.TryAdd(port, true);
+                    case { Open: true, Port: var port } when !trackedPorts.ContainsKey(port):
+                        if (await OpenPortAsync(port, stoppingToken))
+                        {
+                            trackedPorts.TryAdd(port, true);
+                        }
                         break;
-                    case { Open: false, Port: var port } when openedPorts.ContainsKey(port):
+                    case { Open: false, Port: var port } when trackedPorts.ContainsKey(port):
                         await ClosePortAsync(port, stoppingToken);
-                        openedPorts.TryRemove(port, out bool _);
+                        trackedPorts.TryRemove(port, out bool _);
                         break;
                 }
             }
         }
         catch (OperationCanceledException)
         {
-            foreach (KeyValuePair<ushort, bool> pair in openedPorts)
+            foreach (KeyValuePair<ushort, bool> pair in trackedPorts)
             {
                 await ClosePortAsync(pair.Key, CancellationToken.None);
             }
-            openedPorts.Clear();
+            trackedPorts.Clear();
             throw;
         }
 
@@ -66,8 +68,8 @@ internal class PortForwardService(IOptionsMonitor<SubnauticaServerOptions> optio
             {
                 if (options.PortForward)
                 {
-                    // Remove ports opened prior. TODO: Delay closing port if player connections are still active?
-                    foreach (KeyValuePair<ushort, bool> pair in openedPorts)
+                    // Close previously tracked ports. TODO: Delay closing port if player connections are still active?
+                    foreach (KeyValuePair<ushort, bool> pair in trackedPorts)
                     {
                         if (pair.Key == options.ServerPort)
                         {
@@ -81,7 +83,7 @@ internal class PortForwardService(IOptionsMonitor<SubnauticaServerOptions> optio
                 else
                 {
                     // Close all ports as port forwarding option is disabled.
-                    foreach (KeyValuePair<ushort, bool> pair in openedPorts)
+                    foreach (KeyValuePair<ushort, bool> pair in trackedPorts)
                     {
                         portForwardChannel.Writer.TryWrite(new PortForwardAction(pair.Key, false));
                     }
@@ -99,12 +101,12 @@ internal class PortForwardService(IOptionsMonitor<SubnauticaServerOptions> optio
         }
     }
 
-    private async Task OpenPortAsync(ushort port, CancellationToken cancellationToken = default)
+    private async Task<bool> OpenPortAsync(ushort port, CancellationToken cancellationToken = default)
     {
         if (await NatHelper.GetPortMappingAsync(port, Protocol.Udp, cancellationToken) != null)
         {
             logger.ZLogInformation($"Port {port:@Port} UDP is already port forwarded");
-            return;
+            return true;
         }
 
         NatHelper.ResultCodes mappingResult = await NatHelper.AddPortMappingAsync(port, Protocol.Udp, portMappingDescription, cancellationToken);
@@ -123,6 +125,8 @@ internal class PortForwardService(IOptionsMonitor<SubnauticaServerOptions> optio
                     break;
             }
         }
+
+        return mappingResult == NatHelper.ResultCodes.SUCCESS;
     }
 
     private async Task ClosePortAsync(ushort port, CancellationToken cancellationToken = default)
