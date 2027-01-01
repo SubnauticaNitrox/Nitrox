@@ -37,11 +37,10 @@ internal sealed class SessionManager(ISessionCleaner.Trigger sessionCleanTrigger
                 }
                 if (id == (SessionId?)0)
                 {
-                    field = (SessionId)((ushort)field + 1);
-                    id = field;
+                    id = ++field;
                 }
             }
-            Debug.Assert((ushort)id > 0);
+            Debug.Assert(id > 0);
             return id;
         }
     }

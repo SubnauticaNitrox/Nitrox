@@ -42,6 +42,12 @@ public readonly record struct SessionId : IComparable<SessionId>
     public static bool operator !=(SessionId a, ushort b) => a.id != b;
 
     public static bool operator ==(SessionId a, ushort b) => a.id == b;
+    public static bool operator <(SessionId a, ushort b) => a.id < b;
+
+    public static bool operator >(SessionId a, ushort b) => a.id > b;
+
+    public static SessionId operator +(SessionId left, ushort right) => new((ushort)(left.id + right));
+    public static SessionId operator ++(SessionId sessionId) => sessionId + 1;
 
     public int CompareTo(SessionId other) => id.CompareTo(other.id);
 
