@@ -40,8 +40,10 @@ internal class PortForwardService(IOptionsMonitor<SubnauticaServerOptions> optio
                 switch (action)
                 {
                     case { Open: true, Port: var port } when !openedPorts.ContainsKey(port):
-                        await OpenPortAsync(port, stoppingToken);
-                        openedPorts.TryAdd(port, true);
+                        if (await OpenPortAsync(port, stoppingToken))
+                        {
+                            openedPorts.TryAdd(port, true);
+                        }
                         break;
                     case { Open: false, Port: var port } when openedPorts.ContainsKey(port):
                         await ClosePortAsync(port, stoppingToken);
@@ -99,12 +101,12 @@ internal class PortForwardService(IOptionsMonitor<SubnauticaServerOptions> optio
         }
     }
 
-    private async Task OpenPortAsync(ushort port, CancellationToken cancellationToken = default)
+    private async Task<bool> OpenPortAsync(ushort port, CancellationToken cancellationToken = default)
     {
         if (await NatHelper.GetPortMappingAsync(port, Protocol.Udp, cancellationToken) != null)
         {
             logger.ZLogInformation($"Port {port:@Port} UDP is already port forwarded");
-            return;
+            return false;
         }
 
         NatHelper.ResultCodes mappingResult = await NatHelper.AddPortMappingAsync(port, Protocol.Udp, portMappingDescription, cancellationToken);
@@ -123,6 +125,8 @@ internal class PortForwardService(IOptionsMonitor<SubnauticaServerOptions> optio
                     break;
             }
         }
+
+        return mappingResult == NatHelper.ResultCodes.SUCCESS;
     }
 
     private async Task ClosePortAsync(ushort port, CancellationToken cancellationToken = default)
