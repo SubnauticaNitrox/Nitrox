@@ -59,7 +59,7 @@ namespace NitroxClient.GameLogic
             entitySpawnersByType[typeof(PrefabChildEntity)] = new PrefabChildEntitySpawner();
             entitySpawnersByType[typeof(PathBasedChildEntity)] = new PathBasedChildEntitySpawner();
             entitySpawnersByType[typeof(InstalledModuleEntity)] = new InstalledModuleEntitySpawner();
-            entitySpawnersByType[typeof(InstalledBatteryEntity)] = new InstalledBatteryEntitySpawner();
+            entitySpawnersByType[typeof(InstalledBatteryEntity)] = new InstalledBatteryEntitySpawner(entityMetadataManager);
             entitySpawnersByType[typeof(InventoryEntity)] = new InventoryEntitySpawner();
             entitySpawnersByType[typeof(InventoryItemEntity)] = new InventoryItemEntitySpawner(entityMetadataManager);
             entitySpawnersByType[typeof(WorldEntity)] = new WorldEntitySpawner(entityMetadataManager, this, simulationOwnership);
@@ -295,11 +295,34 @@ namespace NitroxClient.GameLogic
             }
             if (gameObject.TryGetComponent(out Pickupable pickupable))
             {
-                // Running this now means it won't get ran in OnDestroy() at the end of the frame, so no packets get sent
-                pickupable.SetInventoryItem(null);
+                DestroyPickupable(pickupable);
+                return;
             }
 
             UnityEngine.Object.Destroy(gameObject);
+        }
+
+        /// <summary>
+        /// Detaches a <see cref="Pickupable"/> from its <see cref="StorageSlot"/> or container and destroys it while suppressing packets
+        /// that <see cref="Pickupable.OnDestroy"/> / <c>RemoveItem</c> can otherwise broadcast.
+        /// </summary>
+        public static void DestroyPickupable(Pickupable pickupable)
+        {
+            // Running OnDestroy now sets isDestroyed and executes SetInventoryItem(null) synchronously (instead of at the end of the frame)
+            // while the suppressors are active.
+            using (PacketSuppressor<EntityDestroyed>.Suppress())
+            using (PacketSuppressor<EntityReparented>.Suppress())
+            {
+                if (pickupable.inventoryItem?.container is StorageSlot storageSlot)
+                {
+                    using (PacketSuppressor<EntityMetadataUpdate>.Suppress())
+                    {
+                        storageSlot.RemoveItem();
+                    }
+                }
+                pickupable.OnDestroy();
+            }
+            UnityEngine.Object.Destroy(pickupable.gameObject);
         }
 
         // Entites can sometimes be spawned as one thing but need to be respawned later as another.  For example, a flare
@@ -319,16 +342,6 @@ namespace NitroxClient.GameLogic
         public bool IsKnownEntity(NitroxId id)
         {
             return spawnedAsType.ContainsKey(id);
-        }
-
-        public Type RequireEntityType(NitroxId id)
-        {
-            if (spawnedAsType.TryGetValue(id, out Type type))
-            {
-                return type;
-            }
-
-            throw new InvalidOperationException($"Did not have a type for {id}");
         }
 
         public bool IsParentReady(NitroxId id)

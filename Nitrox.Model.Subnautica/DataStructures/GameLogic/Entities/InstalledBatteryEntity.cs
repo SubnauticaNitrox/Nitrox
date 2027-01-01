@@ -12,7 +12,10 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 public class InstalledBatteryEntity : Entity
 {
     [DataMember(Order = 1)]
-    public int ComponentIndex { get; set; }
+    public string EnergyMixinPath { get; set; }
+
+    [DataMember(Order = 2)]
+    public string StorageRootPath { get; set; }
 
     [IgnoreConstructor]
     protected InstalledBatteryEntity()
@@ -21,9 +24,10 @@ public class InstalledBatteryEntity : Entity
     }
 
     /// <remarks>Used for deserialization</remarks>
-    public InstalledBatteryEntity(int componentIndex, NitroxId id, NitroxTechType techType, EntityMetadata metadata, NitroxId parentId, List<Entity> childEntities)
+    public InstalledBatteryEntity(string energyMixinPath, string storageRootPath, NitroxId id, NitroxTechType techType, EntityMetadata metadata, NitroxId parentId, List<Entity> childEntities)
     {
-        ComponentIndex = componentIndex;
+        EnergyMixinPath = energyMixinPath;
+        StorageRootPath = storageRootPath;
         Id = id;
         TechType = techType;
         Metadata = metadata;
@@ -33,6 +37,6 @@ public class InstalledBatteryEntity : Entity
 
     public override string ToString()
     {
-        return $"[InstalledBatteryEntity ComponentIndex: {ComponentIndex} {base.ToString()}]";
+        return $"[{nameof(InstalledBatteryEntity)} {nameof(EnergyMixinPath)}: {EnergyMixinPath}, {nameof(StorageRootPath)}: {StorageRootPath} {base.ToString()}]";
     }
 }

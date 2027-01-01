@@ -1,39 +1,23 @@
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.Helper;
+using NitroxClient.GameLogic.Spawning.Metadata;
 using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic;
 
-public class MobileVehicleBay(Entities entities, SimulationOwnership simulationOwnership)
+public class MobileVehicleBay(Entities entities, SimulationOwnership simulationOwnership, EntityMetadataManager entityMetadataManager)
 {
-    public static bool TransmitLocalSpawns { get; set; } = true;
-    public static GameObject MostRecentlyCrafted { get; set; }
-
     private readonly Entities entities = entities;
     private readonly SimulationOwnership simulationOwnership = simulationOwnership;
+    private readonly EntityMetadataManager entityMetadataManager = entityMetadataManager;
 
-    public void BeginCrafting(ConstructorInput constructor, GameObject constructedObject, TechType techType, float duration)
+    public void BeginCrafting(ConstructorInput constructor, GameObject constructedObject, TechType techType)
     {
-        MostRecentlyCrafted = constructedObject;
-
-        // Sometimes build templates, such as the cyclops, are already tagged with IDs.  Remove any that exist to retag.
-        // TODO: this seems to happen because various patches execute when the cyclops template loads (on game load).
-        // This will leave vehicles with NitroxEntity but an empty NitroxId.  We need to chase these down and only call
-        // the code paths when the owner has a simulation lock.
-        Vehicles.RemoveNitroxEntitiesTagging(constructedObject);
-
-        if (!TransmitLocalSpawns)
-        {
-            return;
-        }
-
         constructor.constructor.TryGetIdOrWarn(out NitroxId constructorId);
-
         NitroxId constructedObjectId = NitroxEntity.GenerateNewId(constructedObject);
-
-        VehicleEntity vehicleEntity = Vehicles.BuildVehicleEntity(constructedObject, constructedObjectId, techType, constructorId);
+        VehicleEntity vehicleEntity = Vehicles.BuildVehicleEntity(constructedObject, constructedObjectId, techType, entityMetadataManager, constructorId);
 
         bool changesPosition = SimulationWhitelist.ShouldSimulateEntityMovement(vehicleEntity);
         simulationOwnership.TakeOwnership(constructedObjectId, SimulationLockType.TRANSIENT, changesPosition);

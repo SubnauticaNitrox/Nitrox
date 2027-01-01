@@ -133,6 +133,9 @@ public class GhostEntitySpawner : EntitySpawner<GhostEntity>
         {
             ghostTransform.parent = parent;
             MoveTransformToGhostEntity(ghostTransform, ghostEntity);
+            // FinishDeserialization() and Place() compute occupiedBounds in world space before the ghost is positioned under its base.
+            // BuildUtils.GetMapRoomFunctionalityCell (currently its only reader) relies on it to find the finished MapRoomFunctionality.
+            ghostBase.RecomputeOccupiedBounds();
         }
 
         constructableBase.SetState(false, false);

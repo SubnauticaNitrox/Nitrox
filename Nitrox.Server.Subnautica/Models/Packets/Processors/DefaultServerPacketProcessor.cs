@@ -38,7 +38,6 @@ internal sealed class DefaultServerPacketProcessor(PlayerService playerService, 
         typeof(StasisSphereShot),
         typeof(StasisSphereHit),
         typeof(SeaTreaderChunkPickedUp),
-        typeof(ToggleLights)
     ];
 
     public async Task Process(AuthProcessorContext context, Packet packet)
