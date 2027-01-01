@@ -7,7 +7,6 @@ using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Serialization;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
-using Nitrox.Server.Subnautica.Models.AppEvents;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
@@ -28,7 +27,6 @@ internal sealed class WorldService : IHostedService
     private readonly PdaManager pdaManager;
 
     private readonly TaskCompletionSource<bool> hasFinishedLoadingTcs = new();
-    private readonly SaveService saveService;
     private readonly IProgressReporter progressReporter;
     private readonly IOptions<ServerStartOptions> startOptions;
     private readonly StoryManager storyManager;
@@ -51,7 +49,6 @@ internal sealed class WorldService : IHostedService
         TimeService timeService,
         PdaManager pdaManager,
         EscapePodManager escapePodManager,
-        SaveService saveService,
         IProgressReporter progressReporter,
         IOptions<ServerStartOptions> startOptions,
         ILogger<WorldService> logger)
@@ -66,7 +63,6 @@ internal sealed class WorldService : IHostedService
         this.timeService = timeService;
         this.pdaManager = pdaManager;
         this.escapePodManager = escapePodManager;
-        this.saveService = saveService;
         this.progressReporter = progressReporter;
         this.startOptions = startOptions;
         this.logger = logger;
@@ -148,7 +144,7 @@ internal sealed class WorldService : IHostedService
         {
             Directory.CreateDirectory(saveDir);
 
-            Serializer.Serialize(Path.Combine(saveDir, $"Version{FileEnding}"), new SaveFileVersion());
+            Serializer.Serialize(Path.Combine(saveDir, $"Version{FileEnding}"), new SaveFileVersion(NitroxEnvironment.Version));
             Serializer.Serialize(Path.Combine(saveDir, $"WorldData{FileEnding}"), persistedData.WorldData);
             Serializer.Serialize(Path.Combine(saveDir, $"GlobalRootData{FileEnding}"), persistedData.GlobalRootData);
             Serializer.Serialize(Path.Combine(saveDir, $"EntityData{FileEnding}"), persistedData.EntityData);
@@ -429,7 +425,7 @@ internal sealed class WorldService : IHostedService
             return;
         }
 
-        Serializer.Serialize(Path.Combine(saveDir, $"Version{FileEnding}"), new SaveFileVersion());
+        Serializer.Serialize(Path.Combine(saveDir, $"Version{FileEnding}"), new SaveFileVersion(NitroxEnvironment.Version));
         logger.ZLogInformation($"Save file was upgraded to {NitroxEnvironment.Version:@Version}");
     }
 }
