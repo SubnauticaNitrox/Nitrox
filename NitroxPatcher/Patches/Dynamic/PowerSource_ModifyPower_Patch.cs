@@ -6,6 +6,7 @@ namespace NitroxPatcher.Patches.Dynamic;
 /// <summary>
 /// Most devices of a power network run on every client, but only the one simulating its owner (see <see cref="PowerExtensions.TryGetPowerOwnerNitroxId"/>)
 /// changes the power of its sources, which <see cref="PowerSource_UpdateConnectionCallback_Patch"/> broadcasts.
+/// The Lifepod's cells also refill on every client, through <see cref="PowerSource.SetPower"/>.
 /// </summary>
 public sealed partial class PowerSource_ModifyPower_Patch : NitroxPatch, IDynamicPatch
 {

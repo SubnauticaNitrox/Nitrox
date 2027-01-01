@@ -117,6 +117,13 @@ public class EscapePodEntitySpawner : SyncEntitySpawner<EscapePodEntity>
             studioEventEmitter.Start();
         }
 
+        // LightmappedPrefabs deactivates the pod once after loading it. That stopped this coroutine, and Unity doesn't call Start again
+        foreach (RegeneratePowerSource regeneratePowerSource in escapePod.GetComponentsInChildren<RegeneratePowerSource>(true))
+        {
+            regeneratePowerSource.StopAllCoroutines();
+            regeneratePowerSource.StartCoroutine(regeneratePowerSource.Start());
+        }
+
         MultiplayerCinematicReference reference = escapePod.EnsureComponent<MultiplayerCinematicReference>();
         foreach (PlayerCinematicController controller in escapePod.GetComponentsInChildren<PlayerCinematicController>(true))
         {
