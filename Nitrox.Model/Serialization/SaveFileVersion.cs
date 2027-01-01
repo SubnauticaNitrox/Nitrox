@@ -19,6 +19,7 @@ public sealed class SaveFileVersion
     [DataMember(Order = 4)]
     public int Revision { get; }
 
+    [JsonIgnore]
     [IgnoreDataMember]
     public Version Version => new(Major, Minor, Build, Revision);
 
