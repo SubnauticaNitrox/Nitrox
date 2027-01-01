@@ -18,6 +18,10 @@ public sealed class NitroxId : ISerializable, IEquatable<NitroxId>, IComparable<
     [IgnoredMember]
     public static readonly NitroxId Empty = new() { guid = Guid.Empty };
 
+    [DataMember(Order = 1)]
+    [SerializableMember]
+    private Guid guid { get; init; }
+
     [IgnoreConstructor]
     public NitroxId()
     {
@@ -45,10 +49,6 @@ public sealed class NitroxId : ISerializable, IEquatable<NitroxId>, IComparable<
         guid = new Guid(bytes);
     }
 
-    [DataMember(Order = 1)]
-    [SerializableMember]
-    private Guid guid { get; init; }
-
     public int CompareTo(NitroxId? other)
     {
         if (Equals(this, other))
@@ -59,15 +59,9 @@ public sealed class NitroxId : ISerializable, IEquatable<NitroxId>, IComparable<
         return other is null ? 1 : guid.CompareTo(other.guid);
     }
 
-    public bool Equals(NitroxId? other)
-    {
-        return other is not null && guid.Equals(other.guid);
-    }
+    public bool Equals(NitroxId? other) => other is not null && guid.Equals(other.guid);
 
-    void ISerializable.GetObjectData(SerializationInfo info, StreamingContext context)
-    {
-        info.AddValue("id", guid.ToByteArray());
-    }
+    void ISerializable.GetObjectData(SerializationInfo info, StreamingContext context) => info.AddValue("id", guid.ToByteArray());
 
     public static bool operator ==(NitroxId? id1, NitroxId? id2)
     {

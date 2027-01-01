@@ -8,22 +8,6 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic;
 [DataContract]
 public class PlayerStatsData
 {
-    [IgnoreConstructor]
-    protected PlayerStatsData()
-    {
-        // Constructor for serialization. Has to be "protected" for json serialization.
-    }
-
-    public PlayerStatsData(float oxygen, float maxOxygen, float health, float food, float water, float infectionAmount)
-    {
-        Oxygen = oxygen;
-        MaxOxygen = maxOxygen;
-        Health = health;
-        Food = food;
-        Water = water;
-        InfectionAmount = infectionAmount;
-    }
-
     [DataMember(Order = 1)]
     public float Oxygen { get; }
 
@@ -42,8 +26,21 @@ public class PlayerStatsData
     [DataMember(Order = 6)]
     public float InfectionAmount { get; }
 
-    public override string ToString()
+    [IgnoreConstructor]
+    protected PlayerStatsData()
     {
-        return $"[Oxygen: {Oxygen} MaxOxygen: {MaxOxygen} Health: {Health} Food: {Food} Water: {Water} InfectionAmount: {InfectionAmount} ]";
+        // Constructor for serialization. Has to be "protected" for json serialization.
     }
+
+    public PlayerStatsData(float oxygen, float maxOxygen, float health, float food, float water, float infectionAmount)
+    {
+        Oxygen = oxygen;
+        MaxOxygen = maxOxygen;
+        Health = health;
+        Food = food;
+        Water = water;
+        InfectionAmount = infectionAmount;
+    }
+
+    public override string ToString() => $"[Oxygen: {Oxygen} MaxOxygen: {MaxOxygen} Health: {Health} Food: {Food} Water: {Water} InfectionAmount: {InfectionAmount} ]";
 }

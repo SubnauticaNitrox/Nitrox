@@ -14,12 +14,6 @@ namespace Nitrox.Model.Packets
     [Serializable]
     public abstract class Packet
     {
-        public enum UdpChannelId : byte
-        {
-            DEFAULT = 0,
-            MOVEMENTS = 1,
-        }
-
         private static readonly Dictionary<Type, PropertyInfo[]> cachedPropertiesByType = new();
         private static readonly LockObject cachedPropertiesByTypeLocker = new();
 
@@ -146,6 +140,12 @@ namespace Nitrox.Model.Packets
         public readonly struct Wrapper(Packet packet)
         {
             public Packet? Packet { get; init; } = packet;
+        }
+
+        public enum UdpChannelId : byte
+        {
+            DEFAULT = 0,
+            MOVEMENTS = 1,
         }
     }
 }

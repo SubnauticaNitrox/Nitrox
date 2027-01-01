@@ -4,9 +4,6 @@ using Nitrox.Server.Subnautica.Services;
 
 namespace Nitrox.Server.Subnautica.Models.Commands.ArgConverters;
 
-/// <summary>
-///     Converts a string to a NitroxId, if valid.
-/// </summary>
 internal sealed class StringToSessionIdConverter(PlayerService playerService) : IArgConverter<string, SessionId>
 {
     private readonly PlayerService playerService = playerService;
