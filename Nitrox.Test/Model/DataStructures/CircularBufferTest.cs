@@ -4,6 +4,26 @@
 public class CircularBufferTest
 {
     [TestMethod]
+    public void ShouldNotThrowDivideByZeroWhenEmpty()
+    {
+        CircularBuffer<int> buffer = new(1);
+        try
+        {
+            Console.WriteLine(buffer[0]);
+            buffer.Add(0);
+            Console.WriteLine(buffer[0]);
+        }
+        catch (DivideByZeroException)
+        {
+            Assert.Fail($"Should not throw {nameof(DivideByZeroException)}");
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // OK!
+        }
+    }
+
+    [TestMethod]
     public void ShouldLimitSizeToMaxSize()
     {
         CircularBuffer<string> buffer = new(1);
