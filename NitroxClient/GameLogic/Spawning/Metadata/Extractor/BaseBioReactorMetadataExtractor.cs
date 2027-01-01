@@ -8,6 +8,6 @@ public class BaseBioReactorMetadataExtractor : EntityMetadataExtractor<BaseBioRe
     public override PowerSourceMetadata Extract(BaseBioReactor bioReactor)
     {
         // _powerSource is only set in Start
-        return new(bioReactor.GetComponent<PowerSource>().power);
+        return new(bioReactor.GetComponent<PowerSource>().power, bioReactor._toConsume);
     }
 }

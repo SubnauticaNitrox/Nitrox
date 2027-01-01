@@ -15,5 +15,14 @@ public class PowerSourceMetadataProcessor : EntityMetadataProcessor<PowerSourceM
         }
 
         powerSource.power = metadata.Power;
+
+        if (gameObject.TryGetComponent(out BaseBioReactor bioReactor))
+        {
+            bioReactor._toConsume = metadata.ToConsume;
+        }
+        else if (gameObject.TryGetComponent(out BaseNuclearReactor nuclearReactor))
+        {
+            nuclearReactor._toConsume = metadata.ToConsume;
+        }
     }
 }
