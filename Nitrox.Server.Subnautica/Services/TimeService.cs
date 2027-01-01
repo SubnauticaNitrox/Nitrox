@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Microsoft.Extensions.Logging.Abstractions;
 using Nitrox.Model.Networking;
 using Nitrox.Server.Subnautica.Models.AppEvents;
 using Nitrox.Server.Subnautica.Models.AppEvents.Core;
@@ -200,7 +199,7 @@ internal sealed class TimeService(IPacketSender packetSender, NtpSyncer ntpSynce
                 }
                 retryTimer.Interval = double.Min(retryTimer.Interval * 2, TimeSpan.FromSeconds(NTP_MAX_RETRY_INTERVAL_SECONDS).TotalMilliseconds);
                 retryTimer.Start();
-            }, NullLogger<NtpSyncer>.Instance); // The first sequence already logged why it failed
+            }, loggerFactory.CreateLogger<NtpSyncer>());
             ntpSyncer.RequestNtpService();
         };
         retryTimer.Start();

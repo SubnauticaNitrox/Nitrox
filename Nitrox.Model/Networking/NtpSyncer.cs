@@ -27,6 +27,11 @@ public sealed class NtpSyncer
 
     private Timer? timer;
 
+    /// <summary>
+    ///     True once every service has failed, so retries don't log the same errors again
+    /// </summary>
+    private bool skipErrorLogs;
+
     public bool IsComplete { get; private set; }
     public bool OnlineMode { get; private set; }
     public TimeSpan CorrectionOffset { get; private set; }
@@ -63,6 +68,7 @@ public sealed class NtpSyncer
         {
             if (ntp.CreateNextNtpRequest() == null)
             {
+                skipErrorLogs = true;
                 Complete();
                 return;
             }
@@ -71,7 +77,10 @@ public sealed class NtpSyncer
         }
         catch (Exception ex)
         {
-            logger.LogError($"An error occurred during NTP sync sequence with '{ntp.LatestUsedService}', retrying with another one... ({ex.GetType()}: {ex.Message})");
+            if (!skipErrorLogs)
+            {
+                logger.LogError($"An error occurred during NTP sync sequence with '{ntp.LatestUsedService}', retrying with another one... ({ex.GetType()}: {ex.Message})");
+            }
             timer.Stop();
             RequestNtpService();
         }
@@ -112,7 +121,10 @@ public sealed class NtpSyncer
         }
         else
         {
-            logger.LogError($"NTP request error at {ntp.LatestUsedService}, retrying with another service...");
+            if (!skipErrorLogs)
+            {
+                logger.LogError($"NTP request error at {ntp.LatestUsedService}, retrying with another service...");
+            }
             RequestNtpService();
         }
     }
