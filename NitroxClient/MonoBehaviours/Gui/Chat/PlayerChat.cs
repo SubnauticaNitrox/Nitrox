@@ -54,6 +54,15 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
             }
         }
 
+        /// <summary>
+        ///     FPSInputModule re-selects the group with lockMovement=false on every mouse press inside it (e.g. clicking the
+        ///     chat's buttons or log), which would release the movement lock while the player is still typing.
+        /// </summary>
+        public override void OnReselect(bool lockMovement)
+        {
+            base.OnReselect(true);
+        }
+
         public override void Update()
         {
             base.Update();
