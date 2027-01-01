@@ -49,6 +49,7 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 [ProtoInclude(90, typeof(BulkheadDoorMetadata))]
 [ProtoInclude(91, typeof(ThermalPlantMetadata))]
 [ProtoInclude(92, typeof(SupplyCrateMetadata))]
+[ProtoInclude(93, typeof(PowerSourceMetadata))]
 public abstract class EntityMetadata
 {
 

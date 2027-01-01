@@ -55,7 +55,7 @@ public class ModuleEntitySpawner : EntitySpawner<ModuleEntity>
 
         if (moduleObject.TryGetComponent(out PowerSource powerSource))
         {
-            // TODO: Have synced/restored power
+            // Starts full if there's no stored power, which is applied from the metadata afterwards
             powerSource.SetPower(powerSource.maxPower);
         }
     }
