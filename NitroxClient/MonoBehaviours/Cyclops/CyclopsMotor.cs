@@ -17,6 +17,7 @@ public partial class CyclopsMotor : GroundMotor
 
     private Transform virtualAxis;
     private WorldForces worldForces;
+    private bool isPhysicsSyncActive;
 
     public CyclopsPawn Pawn { get; set; }
     public GroundMotor ActualMotor { get; private set; }
@@ -133,7 +134,11 @@ public partial class CyclopsMotor : GroundMotor
             worldForces.enabled = false;
             controller.detectCollisions = false;
             Player.mainCollider.isTrigger = true;
-            UWE.Utils.EnterPhysicsSyncSection();
+            if (!isPhysicsSyncActive)
+            {
+                UWE.Utils.EnterPhysicsSyncSection();
+                isPhysicsSyncActive = true;
+            }
         }
         else
         {
@@ -144,7 +149,11 @@ public partial class CyclopsMotor : GroundMotor
             worldForces.enabled = true;
             controller.detectCollisions = true;
             Player.mainCollider.isTrigger = false;
-            UWE.Utils.ExitPhysicsSyncSection();
+            if (isPhysicsSyncActive)
+            {
+                UWE.Utils.ExitPhysicsSyncSection();
+                isPhysicsSyncActive = false;
+            }
         }
 
         Pawn?.SetReference();
@@ -368,6 +377,6 @@ public partial class CyclopsMotor : GroundMotor
     private new bool TooSteep()
     {
         float dotUp = Vector3.Dot(groundNormal, Up);
-        return dotUp <= Mathf.Cos(controller.slopeLimit * Mathf.Deg2Rad);
+        return dotUp <= Mathf.Cos(Pawn.Controller.slopeLimit * Mathf.Deg2Rad);
     }
 }

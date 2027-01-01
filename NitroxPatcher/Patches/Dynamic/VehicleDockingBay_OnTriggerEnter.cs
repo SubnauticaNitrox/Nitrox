@@ -32,7 +32,6 @@ public sealed partial class VehicleDockingBay_OnTriggerEnter : NitroxPatch, IDyn
             interpolatingVehicle.TryGetIdOrWarn(out NitroxId vehicleId) &&
             Resolve<SimulationOwnership>().HasAnyLockType(vehicleId))
         {
-            Vehicles.EngagePlayerMovementSuppressor(interpolatingVehicle);
             Resolve<IPacketSender>().Send(new VehicleDocking(vehicleId, dockId, Resolve<IMultiplayerSession>().Reservation.SessionId));
         }
     }

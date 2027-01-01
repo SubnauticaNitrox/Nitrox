@@ -21,23 +21,23 @@ public class RemotelyControlled : MonoBehaviour
         rigidbody = gameObject.GetComponent<Rigidbody>();
         worldForces = gameObject.GetComponent<WorldForces>();
 
-        bool followsSpline = swimBehaviour && swimBehaviour.enabled;
+        bool hasLocomotion = swimBehaviour && swimBehaviour.enabled;
         if (rigidbody)
         {
             rigidbody.interpolation = RigidbodyInterpolation.Interpolate;
-            if (followsSpline)
+            if (hasLocomotion)
             {
                 rigidbody.isKinematic = false;
             }
         }
 
-        // - non spline entities generally are dropped items/utility (like a flare or a pipe surface floater)
+        // - non locomotion entities generally are dropped items/utility (like a flare or a pipe surface floater)
         // we don't want the environment to interfere with their movement since the simulating player is already broadcasting movement
         // that was affected by those interactions
-        // - spline entities (Creatures) follow movements based on the local game's calculations so they need to be affected by gravity
+        // - locomotion entities (Creatures) follow movements based on the local game's calculations so they need to be affected by gravity
         // to not stay blocked in the air (for leviathans and other fishes jumping out of the water)
         // NB: WorldForces is responsible for applying gravity, currents, explosions
-        if (worldForces && !followsSpline)
+        if (worldForces && !hasLocomotion)
         {
             disabledWorldForces = worldForces.enabled;
             worldForces.enabled = false;
@@ -113,7 +113,7 @@ public class RemotelyControlled : MonoBehaviour
         smoothRotation.Target = rotation;
     }
 
-    public void UpdateKnownSplineUser(Vector3 remotePosition, Quaternion remoteRotation, Vector3 destinationPosition, Vector3 destinationDirection, float velocity)
+    public void UpdateLocomotion(Vector3 currentPosition, Quaternion currentRotation, Vector3 destination, Vector3 destinationDirection, float velocity)
     {
         // ensures the object has fully spawned
         if (!gameObject.activeInHierarchy)
@@ -121,37 +121,38 @@ public class RemotelyControlled : MonoBehaviour
             return;
         }
 
-        float teleportThreshold = MovementHelper.GetTeleportThreshold(velocity);
-        bool teleported = MovementHelper.TeleportIfTooFar(transform, rigidbody, remotePosition, remoteRotation, teleportThreshold);
-
-        // SwimBehaviour and WalkBehaviour will act the exact same
-        if (swimBehaviour && swimBehaviour.enabled)
+        // WalkBehaviour inherits from SwimBehaviour, so both are covered by swimBehaviour and rely on their own GoToInternal override
+        if (!swimBehaviour || !swimBehaviour.enabled)
         {
-            float adjustedVelocity = velocity;
-
-            if (!teleported)
-            {
-                float distance = Vector3.Distance(remotePosition, destinationPosition);
-
-                // avoid too short paths
-                if (distance > 0.1f)
-                {
-                    float localDistance = Vector3.Distance(transform.position, destinationPosition);
-
-                    adjustedVelocity *= localDistance / distance;
-
-                    adjustedVelocity = Mathf.Clamp(adjustedVelocity, velocity * 0.5f, velocity * 1.5f);
-                }
-            }
-
-            // Adjust the target data and velocity
-            swimBehaviour.originalTargetPosition = destinationPosition;
-            swimBehaviour.originalTargetDirection = destinationDirection;
-            swimBehaviour.originalVelocity = adjustedVelocity;
-
-            // Trigger either SwimBehaviour.GoToInternal or WalkBehaviour.GoToInternal so they use their own way to pass the data to the SplineFollowing
-            swimBehaviour.GoToInternal(destinationPosition, destinationDirection, adjustedVelocity);
+            return;
         }
+
+        float teleportThreshold = MovementHelper.GetTeleportThreshold(velocity);
+        bool teleported = MovementHelper.TeleportIfTooFar(transform, rigidbody, currentPosition, currentRotation, teleportThreshold);
+
+        float adjustedVelocity = velocity;
+        if (!teleported)
+        {
+            float distance = Vector3.Distance(currentPosition, destination);
+
+            // avoid too short paths
+            if (distance > 0.1f)
+            {
+                float localDistance = Vector3.Distance(transform.position, destination);
+
+                adjustedVelocity *= localDistance / distance;
+
+                adjustedVelocity = Mathf.Clamp(adjustedVelocity, velocity * 0.5f, velocity * 1.5f);
+            }
+        }
+
+        // Adjust the target data and velocity
+        swimBehaviour.originalTargetPosition = destination;
+        swimBehaviour.originalTargetDirection = destinationDirection;
+        swimBehaviour.originalVelocity = adjustedVelocity;
+
+        // Trigger either SwimBehaviour.GoToInternal or WalkBehaviour.GoToInternal so they use their own way to pass the data to the SplineFollowing
+        swimBehaviour.GoToInternal(destination, destinationDirection, adjustedVelocity);
     }
 
     public static RemotelyControlled Ensure(GameObject gameObject)
