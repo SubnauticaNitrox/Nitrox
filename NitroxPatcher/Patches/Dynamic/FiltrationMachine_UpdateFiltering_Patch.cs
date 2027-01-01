@@ -13,6 +13,7 @@ public sealed partial class FiltrationMachine_UpdateFiltering_Patch : NitroxPatc
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((FiltrationMachine t) => t.UpdateFiltering());
 
+    // TODO: Refactor this code when we have a new power system, to avoid updating on a never ending interval for every filtration machine.
     /// <summary>
     /// One percent of the 420 seconds for a salt, half a percent of the 840 for a water (see <see cref="FiltrationMachine.OnHover"/>).
     /// </summary>

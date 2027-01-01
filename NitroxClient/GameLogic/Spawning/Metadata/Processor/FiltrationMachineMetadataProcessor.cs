@@ -14,7 +14,7 @@ public class FiltrationMachineMetadataProcessor : EntityMetadataProcessor<Filtra
             return;
         }
 
-        machine.timeRemainingWater = metadata.TimeRemainingWater;
-        machine.timeRemainingSalt = metadata.TimeRemainingSalt;
+        machine.timeRemainingWater = metadata.TimeRemainingWaterSeconds;
+        machine.timeRemainingSalt = metadata.TimeRemainingSaltSeconds;
     }
 }

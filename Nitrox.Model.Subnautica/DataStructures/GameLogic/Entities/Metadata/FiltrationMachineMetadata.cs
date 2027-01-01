@@ -9,10 +9,10 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 public class FiltrationMachineMetadata : EntityMetadata
 {
     [DataMember(Order = 1)]
-    public float TimeRemainingWater { get; }
+    public float TimeRemainingWaterSeconds { get; }
 
     [DataMember(Order = 2)]
-    public float TimeRemainingSalt { get; }
+    public float TimeRemainingSaltSeconds { get; }
 
     [IgnoreConstructor]
     protected FiltrationMachineMetadata()
@@ -20,14 +20,14 @@ public class FiltrationMachineMetadata : EntityMetadata
         // Constructor for serialization. Has to be "protected" for json serialization.
     }
 
-    public FiltrationMachineMetadata(float timeRemainingWater, float timeRemainingSalt)
+    public FiltrationMachineMetadata(float timeRemainingWaterSeconds, float timeRemainingSaltSeconds)
     {
-        TimeRemainingWater = timeRemainingWater;
-        TimeRemainingSalt = timeRemainingSalt;
+        TimeRemainingWaterSeconds = timeRemainingWaterSeconds;
+        TimeRemainingSaltSeconds = timeRemainingSaltSeconds;
     }
 
     public override string ToString()
     {
-        return $"[{nameof(FiltrationMachineMetadata)} {nameof(TimeRemainingWater)}: {TimeRemainingWater}, {nameof(TimeRemainingSalt)}: {TimeRemainingSalt}]";
+        return $"[{nameof(FiltrationMachineMetadata)} {nameof(TimeRemainingWaterSeconds)}: {TimeRemainingWaterSeconds}, {nameof(TimeRemainingSaltSeconds)}: {TimeRemainingSaltSeconds}]";
     }
 }
