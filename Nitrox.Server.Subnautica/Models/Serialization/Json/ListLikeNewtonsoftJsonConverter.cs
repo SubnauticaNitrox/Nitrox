@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -23,7 +24,7 @@ internal sealed class ListLikeNewtonsoftJsonConverter : JsonConverterFactory
 
     public override bool CanConvert(Type typeToConvert)
     {
-        if (!typeToConvert.IsGenericType)
+        if (!typeToConvert.IsGenericType || typeToConvert.IsAbstract || typeToConvert.IsInterface || typeToConvert.GetConstructors().All(c => c.GetParameters().Length != 0))
         {
             return false;
         }
@@ -34,9 +35,9 @@ internal sealed class ListLikeNewtonsoftJsonConverter : JsonConverterFactory
         {
             foreach (Type? typeInterface in type.GetInterfaces())
             {
-                foreach (Type? commonDictInterface in listInterfaces)
+                foreach (Type? commonListInterface in listInterfaces)
                 {
-                    if (commonDictInterface == typeInterface || (typeInterface.IsGenericType && commonDictInterface == typeInterface.GetGenericTypeDefinition()))
+                    if (commonListInterface == typeInterface || (typeInterface.IsGenericType && commonListInterface == typeInterface.GetGenericTypeDefinition()))
                     {
                         return true;
                     }

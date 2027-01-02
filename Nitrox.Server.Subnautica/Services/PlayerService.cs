@@ -45,9 +45,7 @@ internal sealed partial class PlayerService(
     private readonly ThreadSafeDictionary<PeerId, Dictionary<Type, IPlayerProperty>> playerProperties = [];
     private readonly Lock stateLock = new();
     private volatile SessionStates sessionStates = SessionStates.Empty;
-
     private readonly ThreadSafeDictionary<string, SessionId> reservedPlayerNames = [];
-
     private readonly IServiceProvider services = services;
     private readonly SessionManager sessionManager = sessionManager;
     private readonly IOptions<ServerStartOptions> startOptions = startOptions;

@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -21,7 +22,7 @@ internal sealed class DictionaryLikeNewtonsoftJsonConverter : JsonConverterFacto
 
     public override bool CanConvert(Type typeToConvert)
     {
-        if (!typeToConvert.IsGenericType)
+        if (!typeToConvert.IsGenericType || typeToConvert.IsAbstract || typeToConvert.IsInterface || typeToConvert.GetConstructors().All(c => c.GetParameters().Length != 0))
         {
             return false;
         }
@@ -180,7 +181,7 @@ internal sealed class DictionaryLikeNewtonsoftJsonConverter : JsonConverterFacto
             foreach ((TKey? key, TValue? value) in dictionary)
             {
                 string propertyName = key?.ToString() ?? throw new JsonException("Key of dictionary entry must not be null");
-                writer.WritePropertyName(options.PropertyNamingPolicy?.ConvertName(propertyName) ?? propertyName);
+                writer.WritePropertyName(options.DictionaryKeyPolicy?.ConvertName(propertyName) ?? propertyName);
 
                 valueConverter.Write(writer, value, options);
             }

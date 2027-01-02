@@ -3,11 +3,11 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 
 namespace Nitrox.Server.Subnautica.Models.Serialization.Json.NewtonSoft;
 
-public class TechTypeConverter : JsonConverter<NitroxTechType>
+public class TechTypeConverter : JsonConverter<NitroxTechType?>
 {
-    public override void WriteJson(JsonWriter writer, NitroxTechType value, JsonSerializer serializer)
+    public override void WriteJson(JsonWriter writer, NitroxTechType? value, JsonSerializer serializer)
     {
-        writer.WriteValue(value.Name);
+        writer.WriteValue(value?.Name);
     }
     public override NitroxTechType? ReadJson(JsonReader reader, Type objectType, NitroxTechType existingValue, bool hasExistingValue, JsonSerializer serializer)
     {
