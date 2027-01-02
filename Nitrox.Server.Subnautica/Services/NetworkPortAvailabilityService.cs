@@ -23,7 +23,7 @@ internal sealed class NetworkPortAvailabilityService(IOptions<SubnauticaServerOp
     {
         using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cts.CancelAfter(TimeSpan.FromSeconds(TIMEOUT_SECONDS));
-        await WaitForAvailablePortAsync(cts.Token);
+        await WaitForAvailablePortAsync(cancellationToken, cts.Token);
     }
 
     public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -32,7 +32,7 @@ internal sealed class NetworkPortAvailabilityService(IOptions<SubnauticaServerOp
 
     public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    private async Task WaitForAvailablePortAsync(CancellationToken ct = default)
+    private async Task WaitForAvailablePortAsync(CancellationToken cancellationToken, CancellationToken timeoutToken)
     {
         time.Restart();
         ushort port = options.Value.ServerPort;
@@ -40,7 +40,7 @@ internal sealed class NetworkPortAvailabilityService(IOptions<SubnauticaServerOp
         {
             while (true)
             {
-                ct.ThrowIfCancellationRequested();
+                timeoutToken.ThrowIfCancellationRequested();
                 port = options.Value.ServerPort;
                 if (!IsPortInUse(port))
                 {
@@ -50,19 +50,17 @@ internal sealed class NetworkPortAvailabilityService(IOptions<SubnauticaServerOp
 
                 PrintPortWarn(logger, time, port);
 
-                await Task.Delay(ITERATION_DELAY_MS, ct);
+                await Task.Delay(ITERATION_DELAY_MS, timeoutToken);
             }
         }
         catch (OperationCanceledException)
         {
-            if (time.Elapsed > TimeSpan.FromSeconds(TIMEOUT_SECONDS))
-            {
-                logger.ZLogError($"Stopping the server as port {port:@Port} UDP is unavailable.");
-            }
-            else
+            if (cancellationToken.IsCancellationRequested)
             {
                 logger.ZLogWarning($"Stopping the server as requested by user.");
+                throw;
             }
+            logger.ZLogError($"Stopping the server as port {port:@Port} UDP is unavailable.");
             throw;
         }
 

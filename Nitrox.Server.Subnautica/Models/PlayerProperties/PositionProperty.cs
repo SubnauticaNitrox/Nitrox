@@ -5,7 +5,7 @@ using Nitrox.Server.Subnautica.Models.PlayerProperties.Core;
 namespace Nitrox.Server.Subnautica.Models.PlayerProperties;
 
 [Name("SpawnPosition")]
-internal sealed record PositionProperty : IPlayerProperty<NitroxVector3>
+internal sealed class PositionProperty : IPlayerProperty<NitroxVector3>
 {
     private readonly Lock locker = new();
 

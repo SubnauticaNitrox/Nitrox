@@ -3,7 +3,7 @@ using Nitrox.Server.Subnautica.Models.PlayerProperties.Core;
 
 namespace Nitrox.Server.Subnautica.Models.PlayerProperties.Connected;
 
-internal sealed record CheckpointPositionProperty : IConnectedPlayerProperty<NitroxVector3, CheckpointPositionProperty>
+internal sealed class CheckpointPositionProperty : IConnectedPlayerProperty<NitroxVector3, CheckpointPositionProperty>
 {
     private readonly Lock locker = new();
 

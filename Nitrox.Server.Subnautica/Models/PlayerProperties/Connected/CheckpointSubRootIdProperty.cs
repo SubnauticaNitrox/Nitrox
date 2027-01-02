@@ -5,5 +5,9 @@ namespace Nitrox.Server.Subnautica.Models.PlayerProperties.Connected;
 
 internal sealed record CheckpointSubRootIdProperty : IConnectedPlayerProperty<NitroxId?, CheckpointSubRootIdProperty>
 {
-    public NitroxId? Value { get; set; }
+    public NitroxId? Value
+    {
+        get => Interlocked.CompareExchange(ref field, null, null);
+        set => Interlocked.Exchange(ref field, value);
+    }
 }

@@ -72,7 +72,7 @@ internal static partial class ServiceCollectionExtensions
     [GenerateServiceRegistrations(AssignableTo = typeof(IPlayerProperty), Lifetime = ServiceLifetime.Scoped, AsSelf = true, AsImplementedInterfaces = true)]
     private static partial IServiceCollection AddPlayerProperties(this IServiceCollection services);
 
-    [GenerateServiceRegistrations(AssignableTo = typeof(JsonConverter), Lifetime = ServiceLifetime.Singleton)]
+    [GenerateServiceRegistrations(AssignableTo = typeof(JsonConverter), ExcludeAssignableTo = typeof(JsonConverterFactory), Lifetime = ServiceLifetime.Singleton)]
     [GenerateServiceRegistrations(AssignableTo = typeof(JsonConverterFactory), Lifetime = ServiceLifetime.Singleton)]
     private static partial IServiceCollection AddSystemTextJsonConverters(this IServiceCollection services);
 

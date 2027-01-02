@@ -5,7 +5,7 @@ using Nitrox.Server.Subnautica.Models.PlayerProperties.Core;
 namespace Nitrox.Server.Subnautica.Models.PlayerProperties;
 
 [Name("SpawnRotation")]
-internal sealed record RotationProperty : IPlayerProperty<NitroxQuaternion>
+internal sealed class RotationProperty : IPlayerProperty<NitroxQuaternion>
 {
     private readonly Lock locker = new();
 

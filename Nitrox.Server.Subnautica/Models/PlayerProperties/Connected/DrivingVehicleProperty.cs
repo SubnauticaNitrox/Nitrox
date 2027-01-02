@@ -3,7 +3,7 @@ using Nitrox.Server.Subnautica.Models.PlayerProperties.Core;
 
 namespace Nitrox.Server.Subnautica.Models.PlayerProperties.Connected;
 
-internal sealed record DrivingVehicleProperty : IConnectedPlayerProperty<NitroxId, DrivingVehicleProperty>
+internal sealed record DrivingVehicleProperty : IConnectedPlayerProperty<NitroxId?, DrivingVehicleProperty>
 {
     public NitroxId? Value
     {

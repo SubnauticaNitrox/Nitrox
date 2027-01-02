@@ -22,7 +22,7 @@ internal sealed class ChangeServerGamemodeCommand(PlayerService playerService, I
         }
 
         serverConfig.Value.GameMode = newGameMode;
-        playerService.SetPropertyForEveryone<GameModeProperty, SubnauticaGameMode>(newGameMode);
+        await playerService.SetPropertyForEveryoneAsync<GameModeProperty, SubnauticaGameMode>(newGameMode);
         await context.SendToAllAsync(GameModeChanged.ForAllPlayers(newGameMode));
         await context.SendToAllAsync($"Server gamemode changed to \"{newGameMode}\" by {context.OriginName}");
     }

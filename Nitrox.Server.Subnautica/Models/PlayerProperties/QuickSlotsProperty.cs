@@ -5,7 +5,7 @@ using Nitrox.Server.Subnautica.Models.PlayerProperties.Core;
 namespace Nitrox.Server.Subnautica.Models.PlayerProperties;
 
 [Name("QuickSlotsBindingIds")]
-internal sealed class QuickSlotsProperty : IPlayerProperty<ThreadSafeList<NitroxId>>
+internal sealed class QuickSlotsProperty : IPlayerProperty<ThreadSafeList<NitroxId?>>
 {
     public ThreadSafeList<NitroxId?> Value
     {

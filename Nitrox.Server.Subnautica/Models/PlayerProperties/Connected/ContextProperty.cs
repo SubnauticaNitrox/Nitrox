@@ -27,8 +27,10 @@ internal sealed class ContextProperty(
     {
         get => new(nameProperty.Value, sessionIdProperty.Value, gameObjectIdProperty.Value, isNewPlayerProperty.Value, settingsProperty.Value, isMutedProperty.Value, gameModeProperty.Value, drivingVehicleProperty.Value, introCinematicModeProperty.Value,
                    animationProperty.Value);
+        [Obsolete("This setter does nothing. Use the setters of the individual properties to change this context.")]
         set
         {
+            // Does nothing, should not be used. Can't throw here because "ResetAsync" calls this setter.
         }
     }
 }

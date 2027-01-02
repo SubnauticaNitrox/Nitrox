@@ -13,7 +13,12 @@ internal sealed class AnimationChangeEventProcessor(IPlayerPropProvider playerPr
 
     public async Task Process(AuthProcessorContext context, AnimationChangeEvent packet)
     {
-        playerPropProvider.Get<ContextProperty>(context.Sender).Value.Animation = packet.Animation;
+        if (!playerPropProvider.TryGet(context.Sender, out AnimationProperty? animationProperty))
+        {
+            return;
+        }
+
+        animationProperty.Value = packet.Animation;
         await context.SendToOthersAsync(packet);
     }
 }

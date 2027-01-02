@@ -292,8 +292,9 @@ internal sealed partial class PlayerService(
     /// <summary>
     ///     Sets a property for everyone (offline or online) to the given value.
     /// </summary>
-    public void SetPropertyForEveryone<T, TValue>(TValue value) where T : class, IPlayerProperty<TValue>
+    public async Task SetPropertyForEveryoneAsync<T, TValue>(TValue value) where T : class, IPlayerProperty<TValue>
     {
+        await loaded.Task;
         foreach (Dictionary<Type, IPlayerProperty> playerProps in playerProperties.Values)
         {
             playerProps[typeof(T)].Value = value;

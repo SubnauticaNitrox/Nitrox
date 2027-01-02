@@ -35,5 +35,9 @@ internal interface IPlayerProperty
         return type.GetCustomAttribute<GroupAttribute>()?.Name ?? "";
     }
 
-    Type GetTypeOfValue() => GetType().GetInterfaces().First().GetGenericArguments().First();
+    /// <summary>
+    ///     Gets the type of the value for <see cref="IPlayerProperty{T}" />. Throws if this player property does not have 1
+    ///     generic argument.
+    /// </summary>
+    Type GetTypeOfValue() => GetType().GetInterfaces().First(i => typeof(IPlayerProperty).IsAssignableFrom(i)).GetGenericArguments().Single();
 }
