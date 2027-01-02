@@ -35,7 +35,7 @@ public class LocalPlayer : ILocalNitroxPlayer
     /// <summary>
     ///     Gets the player id. The session is lost on disconnect so this can return null.
     /// </summary>
-    public SessionId? SessionId => multiplayerSession.Reservation?.SessionId;
+    public SessionId SessionId => (SessionId)multiplayerSession.Reservation?.SessionId;
     public PlayerSettings PlayerSettings => multiplayerSession.PlayerSettings;
     public Perms Permissions { get; set; }
     public IntroCinematicMode IntroCinematicMode { get; set; }
@@ -58,90 +58,99 @@ public class LocalPlayer : ILocalNitroxPlayer
 
     public void BroadcastLocation(Vector3 location, Vector3 velocity, Quaternion bodyRotation, Quaternion aimingRotation)
     {
-        if (!SessionId.HasValue)
+        if (SessionId == SessionId.SERVER_ID)
         {
             return;
         }
 
-        PlayerMovement playerMovement = new(SessionId.Value, location.ToDto(), velocity.ToDto(), bodyRotation.ToDto(), aimingRotation.ToDto());
+        PlayerMovement playerMovement = new(SessionId, location.ToDto(), velocity.ToDto(), bodyRotation.ToDto(), aimingRotation.ToDto());
 
         packetSender.Send(playerMovement);
     }
 
     public void AnimationChange(AnimChangeType type, AnimChangeState state)
     {
-        if (SessionId.HasValue)
+        if (SessionId == SessionId.SERVER_ID)
         {
-            packetSender.Send(new AnimationChangeEvent(SessionId.Value, new(type, state)));
+            return;
         }
+        packetSender.Send(new AnimationChangeEvent(SessionId, new(type, state)));
     }
 
     public void InPrecursorChange(bool inPrecursor)
     {
-        if (SessionId.HasValue)
+        if (SessionId == SessionId.SERVER_ID)
         {
-            packetSender.Send(new UpdateInPrecursor(inPrecursor));
+            return;
         }
+        packetSender.Send(new UpdateInPrecursor(inPrecursor));
     }
 
     public void DisplaySurfaceWaterChange(bool displaySurfaceWater)
     {
-        if (SessionId.HasValue)
+        if (SessionId == SessionId.SERVER_ID)
         {
-            packetSender.Send(new UpdateDisplaySurfaceWater(displaySurfaceWater));
+            return;
         }
+        packetSender.Send(new UpdateDisplaySurfaceWater(displaySurfaceWater));
     }
 
     public void BroadcastStats(float oxygen, float maxOxygen, float health, float food, float water, float infectionAmount)
     {
-        if (SessionId.HasValue)
+        if (SessionId == SessionId.SERVER_ID)
         {
-            packetSender.Send(new PlayerStats(SessionId.Value, oxygen, maxOxygen, health, food, water, infectionAmount));
+            return;
         }
+        packetSender.Send(new PlayerStats(SessionId, oxygen, maxOxygen, health, food, water, infectionAmount));
     }
 
     public void BroadcastDeath(Vector3 deathPosition)
     {
-        if (SessionId.HasValue)
+        if (SessionId == SessionId.SERVER_ID)
         {
-            packetSender.Send(new PlayerDeathEvent(SessionId.Value, deathPosition.ToDto()));
+            return;
         }
+        packetSender.Send(new PlayerDeathEvent(SessionId, deathPosition.ToDto()));
     }
 
     public void BroadcastSubrootChange(Optional<NitroxId> subrootId)
     {
-        if (SessionId.HasValue)
+        if (SessionId == SessionId.SERVER_ID)
         {
-            packetSender.Send(new SubRootChanged(SessionId.Value, subrootId));
+            return;
         }
+        packetSender.Send(new SubRootChanged(SessionId, subrootId));
     }
 
     public void BroadcastEscapePodChange(Optional<NitroxId> escapePodId)
     {
-        if (SessionId.HasValue)
+        if (SessionId == SessionId.SERVER_ID)
         {
-            packetSender.Send(new EscapePodChanged(SessionId.Value, escapePodId));
+            return;
         }
+        packetSender.Send(new EscapePodChanged(SessionId, escapePodId));
     }
 
     public void BroadcastWeld(NitroxId id, float healthAdded) => packetSender.Send(new WeldAction(id, healthAdded));
 
     public void BroadcastHeldItemChanged(NitroxId itemId, PlayerHeldItemChanged.ChangeType techType, NitroxTechType? isFirstTime)
     {
-        if (SessionId.HasValue)
+        if (SessionId == SessionId.SERVER_ID)
         {
-            packetSender.Send(new PlayerHeldItemChanged(SessionId.Value, itemId, techType, isFirstTime));
+            return;
         }
+        packetSender.Send(new PlayerHeldItemChanged(SessionId, itemId, techType, isFirstTime));
     }
 
     public void BroadcastQuickSlotsBindingChanged(Optional<NitroxId>[] slotItemIds) => throttledPacketSender.SendThrottled(new PlayerQuickSlotsBindingChanged(slotItemIds), (packet) => 1);
 
     public void BroadcastBenchChanged(NitroxId bench, BenchChanged.BenchChangeState changeState)
     {
-        if (SessionId.HasValue)
+        if (SessionId == SessionId.SERVER_ID)
         {
-            packetSender.Send(new BenchChanged(SessionId.Value, bench, changeState));
+            return;
         }
+        packetSender.Send(new BenchChanged(SessionId, bench, changeState));
     }
 
     private GameObject CreateBodyPrototype()

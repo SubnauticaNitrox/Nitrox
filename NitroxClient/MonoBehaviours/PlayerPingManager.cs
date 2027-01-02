@@ -108,7 +108,7 @@ internal sealed class PlayerPingManager : MonoBehaviour
             return;
         }
         lastPingTime = Time.realtimeSinceStartup;
-        if (!localPlayer.SessionId.HasValue)
+        if (localPlayer.SessionId is not { IsPlayer: true })
         {
             return;
         }
@@ -126,7 +126,7 @@ internal sealed class PlayerPingManager : MonoBehaviour
         }
 
         NitroxId pingId = new();
-        SessionId sessionId = localPlayer.SessionId.Value;
+        SessionId sessionId = localPlayer.SessionId;
         Color playerColor = localPlayer.PlayerSettings.PlayerColor.ToUnity();
         string label = $"{localPlayer.PlayerName} pinged {entityHit.GetFriendlyName()}";
 
