@@ -22,8 +22,11 @@ public class FlareMetadataProcessor : EntityMetadataProcessor<FlareMetadata>
             flare.flareActiveState = true;
             // From Flare.OnDrop
             flare.useRigidbody.collisionDetectionMode = CollisionDetectionMode.Continuous;
-            // Subtract the passed time to get to the current real amount of energy
-            flare.energyLeft -= DayNightCycle.main.timePassedAsFloat - metadata.FlareActivateTime.Value;
+            // Subtract the real time passed since the energy was read. The game's time can't be used here because time skips don't burn the flare
+            if (metadata.RealTimeElapsed.HasValue)
+            {
+                flare.energyLeft -= (float)(Resolve<TimeManager>().RealTimeElapsed - metadata.RealTimeElapsed.Value);
+            }
             flare.GetComponent<WorldForces>().enabled = true;
 
             // From Flare.Awake but without the part disabling the light
