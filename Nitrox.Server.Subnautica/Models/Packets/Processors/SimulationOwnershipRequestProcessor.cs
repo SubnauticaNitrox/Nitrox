@@ -23,7 +23,7 @@ internal sealed class SimulationOwnershipRequestProcessor(EntitySimulation entit
         // Unregistered synthetic ID (ex: bench seats)
         else if (simulationOwnershipData.TryAcquire(ownershipRequest.Id, context.Sender, ownershipRequest.LockType))
         {
-            simulatedEntities = [new(ownershipRequest.Id, context.Sender.SessionId, false, ownershipRequest.LockType)];
+            simulatedEntities = [new(ownershipRequest.Id, context.Sender, false, ownershipRequest.LockType)];
         }
         else
         {

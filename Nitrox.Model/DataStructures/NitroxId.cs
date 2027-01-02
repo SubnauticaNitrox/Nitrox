@@ -15,6 +15,8 @@ public sealed class NitroxId : ISerializable, IEquatable<NitroxId>, IComparable<
     [IgnoredMember]
     private static readonly int[] byteOrder = [15, 14, 13, 12, 11, 10, 9, 8, 6, 7, 4, 5, 0, 1, 2, 3];
 
+    [IgnoredMember]
+    public static readonly NitroxId Empty = new() { guid = Guid.Empty };
 
     [DataMember(Order = 1)]
     [SerializableMember]
@@ -47,10 +49,19 @@ public sealed class NitroxId : ISerializable, IEquatable<NitroxId>, IComparable<
         guid = new Guid(bytes);
     }
 
-    void ISerializable.GetObjectData(SerializationInfo info, StreamingContext context)
+    public int CompareTo(NitroxId? other)
     {
-        info.AddValue("id", guid.ToByteArray());
+        if (Equals(this, other))
+        {
+            return 0;
+        }
+
+        return other is null ? 1 : guid.CompareTo(other.guid);
     }
+
+    public bool Equals(NitroxId? other) => other is not null && guid.Equals(other.guid);
+
+    void ISerializable.GetObjectData(SerializationInfo info, StreamingContext context) => info.AddValue("id", guid.ToByteArray());
 
     public static bool operator ==(NitroxId? id1, NitroxId? id2)
     {
@@ -79,11 +90,6 @@ public sealed class NitroxId : ISerializable, IEquatable<NitroxId>, IComparable<
 
     public override bool Equals(object? obj) => Equals(obj as NitroxId);
 
-    public bool Equals(NitroxId? other)
-    {
-        return other is not null && guid.Equals(other.guid);
-    }
-
     public override int GetHashCode() => guid.GetHashCode();
 
     public override string ToString() => guid.ToString();
@@ -95,15 +101,5 @@ public sealed class NitroxId : ISerializable, IEquatable<NitroxId>, IComparable<
         Guid nextGuid = new(canIncrement ? bytes : new byte[16]);
 
         return new NitroxId(nextGuid);
-    }
-
-    public int CompareTo(NitroxId? other)
-    {
-        if (Equals(this, other))
-        {
-            return 0;
-        }
-
-        return other is null ? 1 : guid.CompareTo(other.guid);
     }
 }

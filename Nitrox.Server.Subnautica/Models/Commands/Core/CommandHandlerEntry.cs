@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
@@ -44,12 +45,7 @@ internal sealed record CommandHandlerEntry
         ExecuteMethod = executeMethod;
         Description = GetCommandAttribute<DescriptionAttribute>()?.Description ?? "";
         Parameters = executeMethod.GetParameters().Skip(1).Select(p => new HandlerParameter(p)).ToArray();
-        Type unsupportedType = Parameters.Select(p => p.Type)
-                                         .FirstOrDefault(t => t.IsArray || typeof(IList).IsAssignableFrom(t));
-        if (unsupportedType != null)
-        {
-            throw new NotSupportedException($"Arrays like {unsupportedType} are unsupported");
-        }
+        ThrowIfUnsupportedParameterTypes(Parameters.Select(p => p.Type), OwnerType);
         Aliases = OwnerType.GetCustomAttribute<AliasAttribute>()?.Aliases ?? [];
         AcceptedOrigin = GetCommandAttribute<RequiresOrigin>()?.AcceptedOrigin ?? CommandOrigin.DEFAULT;
         MinimumPermissions = GetCommandAttribute<RequiresPermissionAttribute>()?.MinimumPermission ?? Perms.DEFAULT;
@@ -143,10 +139,6 @@ internal sealed record CommandHandlerEntry
                 {
                     return "object";
                 }
-                if (type == typeof(Player))
-                {
-                    return "sessionIdOrName";
-                }
                 return type.Name;
             }
         }
@@ -175,6 +167,21 @@ internal sealed record CommandHandlerEntry
                 {
                     validator.Validate(args[i], Parameters[paramIndex].Info.Name ?? $"Parameter{i}");
                 }
+            }
+        }
+    }
+
+    private static void ThrowIfUnsupportedParameterTypes(IEnumerable<Type> types, Type commandType)
+    {
+        foreach (Type type in types)
+        {
+            if (type.IsArray || typeof(IList).IsAssignableFrom(type))
+            {
+                throw new NotSupportedException($"Array parameter like {type} are unsupported. See command: {commandType}");
+            }
+            if (Nullable.GetUnderlyingType(type) != null)
+            {
+                throw new NotSupportedException($"Nullable parameter like {type} are unsupported. See command: {commandType}");
             }
         }
     }

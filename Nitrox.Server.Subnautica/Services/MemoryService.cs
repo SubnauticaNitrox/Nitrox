@@ -4,8 +4,8 @@ namespace Nitrox.Server.Subnautica.Services;
 
 /// <summary>
 ///     Without bugs in code, this service isn't needed.
-///     However, we use AssetsTools.NET which holds open file handlers without a way to close them (without reflection).
-///     That's where this <see cref="MemoryService" /> comes in, to force the GC to check if any file handler (pointers)
+///     However, we use AssetsTools.NET in a multithreaded way, which isn't natively supported. This causes open file handles without a way to close them (without reflection).
+///     That's where this <see cref="MemoryService" /> comes in, to force the GC to check if any file handles (pointers)
 ///     are reachable and if not, deallocate them.
 /// </summary>
 internal sealed class MemoryService(ILogger<MemoryService> logger) : QueuingBackgroundService<MemoryService.ServiceAction>

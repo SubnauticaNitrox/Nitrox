@@ -12,7 +12,7 @@ public class TimeChange : Packet
     public double CurrentTime { get; }
 
     /// <summary>
-    ///     Real time at which the CurrentTime was observed
+    ///     Real time in Unix milliseconds at which the CurrentTime was observed.
     /// </summary>
     public long UpdateTime { get; }
 

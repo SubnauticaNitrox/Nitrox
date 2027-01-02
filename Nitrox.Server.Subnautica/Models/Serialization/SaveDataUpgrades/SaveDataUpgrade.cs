@@ -2,7 +2,7 @@
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using Newtonsoft.Json.Linq;
-using Nitrox.Server.Subnautica.Models.Serialization.Json;
+using Nitrox.Server.Subnautica.Models.Serialization.Json.NewtonSoft;
 
 namespace Nitrox.Server.Subnautica.Models.Serialization.SaveDataUpgrades;
 
@@ -18,16 +18,16 @@ public abstract class SaveDataUpgrade(ILogger logger)
 
     public void UpgradeSaveFiles(string saveDir, string fileEnding)
     {
+        // PlayerData.json should be upgraded in PlayerService now, if necessary.
+
         logger.ZLogInformation($"┌── Executing {GetType().Name}");
         string baseDataPath = Path.Combine(saveDir, $"BaseData{fileEnding}");
-        string playerDataPath = Path.Combine(saveDir, $"PlayerData{fileEnding}");
         string worldDataPath = Path.Combine(saveDir, $"WorldData{fileEnding}");
         string entityDataPath = Path.Combine(saveDir, $"EntityData{fileEnding}");
         string globalRootDataPath = Path.Combine(saveDir, $"GlobalRootData{fileEnding}");
 
         logger.ZLogInformation($"├── Parsing raw json");
         JObject baseData = TryParseFile(baseDataPath);
-        JObject playerData = TryParseFile(playerDataPath);
         JObject worldData = TryParseFile(worldDataPath);
         JObject entityData = TryParseFile(entityDataPath);
         JObject globalRootData = TryParseFile(globalRootDataPath);
@@ -36,10 +36,6 @@ public abstract class SaveDataUpgrade(ILogger logger)
         if (baseData != null)
         {
             UpgradeBaseData(baseData);
-        }
-        if (playerData != null)
-        {
-            UpgradePlayerData(playerData);
         }
         if (worldData != null)
         {
@@ -56,14 +52,12 @@ public abstract class SaveDataUpgrade(ILogger logger)
 
         logger.ZLogInformation($"└── Saving to disk");
         WriteJObjectIfNotNull(baseDataPath, baseData);
-        WriteJObjectIfNotNull(playerDataPath, playerData);
         WriteJObjectIfNotNull(worldDataPath, worldData);
         WriteJObjectIfNotNull(entityDataPath, entityData);
         WriteJObjectIfNotNull(globalRootDataPath, globalRootData);
     }
 
     protected virtual void UpgradeBaseData(JObject data) { }
-    protected virtual void UpgradePlayerData(JObject data) { }
     protected virtual void UpgradeWorldData(JObject data) { }
     protected virtual void UpgradeEntityData(JObject data) { }
     protected virtual void UpgradeGlobalRootData(JObject data) { }

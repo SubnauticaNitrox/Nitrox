@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -110,6 +111,25 @@ namespace Nitrox.Model.DataStructures
             lock (locker)
             {
                 dictionary.Clear();
+            }
+        }
+
+        /// <summary>
+        ///     Clears the dictionary and fills it with the given items.
+        /// </summary>
+        /// <param name="items">The items to fill the dictionary with.</param>
+        /// <param name="keyExtractor">Function to get the dictionary key from the item.</param>
+        /// <param name="valueExtractor">Function to get the dictionary value from the item.</param>
+        /// <typeparam name="T">The type of the items.</typeparam>
+        public void ClearAndSet<T>(IEnumerable<T> items, Func<T, TKey> keyExtractor, Func<T, TValue> valueExtractor)
+        {
+            lock (locker)
+            {
+                dictionary.Clear();
+                foreach (T item in items)
+                {
+                    dictionary.Add(keyExtractor(item), valueExtractor(item));
+                }
             }
         }
 
