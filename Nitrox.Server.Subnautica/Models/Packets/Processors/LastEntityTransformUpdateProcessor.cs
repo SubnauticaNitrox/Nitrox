@@ -42,12 +42,18 @@ internal sealed class LastEntityTransformUpdateProcessor(WorldEntityManager worl
 
         EntityTransformUpdates entityTransformUpdates = new([lastUpdate]);
 
-        foreach (SessionId sessionId in playerService.GetSessionsExcept(context.Sender))
+        foreach (SessionId sessionId in playerService.GetSessionIds())
         {
-            if (playerService.Get<VisibleCellsProperty>(sessionId).CanSee(worldEntity))
+            if (sessionId == context.Sender)
             {
-                await context.SendAsync(entityTransformUpdates, sessionId);
+                continue;
             }
+            if (!playerService.TryGet(sessionId, out VisibleCellsProperty visibleCellsProperty) || !visibleCellsProperty.CanSee(worldEntity))
+            {
+                continue;
+            }
+
+            await context.SendAsync(entityTransformUpdates, sessionId);
         }
 
         List<SimulatedEntity> simulationChanges = [];

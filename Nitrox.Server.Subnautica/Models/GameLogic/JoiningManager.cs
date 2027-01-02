@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.GameLogic;
@@ -166,7 +165,7 @@ internal sealed class JoiningManager(
             foreach (SessionId otherPlayer in playerService.GetSessionsExcept(sessionId))
             {
                 // Players still queued haven't received InitialPlayerSync yet, so they'll get the pod (with their PlayerEntity) there
-                if (playerService.Get<EntityProperty>(otherPlayer).Value != null)
+                if (playerService.TryGet(otherPlayer, out EntityProperty entityProperty) && entityProperty.Value != null)
                 {
                     await packetSender.SendPacketAsync(spawnNewEscapePod, otherPlayer);
                 }
@@ -257,7 +256,13 @@ internal sealed class JoiningManager(
 
     private void BroadcastPlayerJoined(SessionId sessionId)
     {
-        PlayerJoinedMultiplayerSession playerJoinedPacket = new(playerService.Get<ContextProperty>(sessionId).Value, playerService.Get<EntityProperty>(sessionId).Value);
+        if (!playerService.TryGet(sessionId, out EntityProperty entityProperty) || entityProperty.Value == null)
+        {
+            logger.ZLogTrace($"Player #{sessionId} dropped out before it could join");
+            return;
+        }
+
+        PlayerJoinedMultiplayerSession playerJoinedPacket = new(playerService.Get<ContextProperty>(sessionId).Value, entityProperty.Value);
         packetSender.SendPacketToOthersAsync(playerJoinedPacket, sessionId);
     }
 

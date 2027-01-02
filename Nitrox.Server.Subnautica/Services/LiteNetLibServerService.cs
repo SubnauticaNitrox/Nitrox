@@ -357,13 +357,28 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
 
     async Task ITeleport.TeleportAsync(SessionId sessionId, NitroxVector3 destination, Optional<NitroxId> subRootId)
     {
-        PositionProperty positionProperty = playerService.Get<PositionProperty>(sessionId);
-        SubRootIdProperty subRootIdProperty = playerService.Get<SubRootIdProperty>(sessionId);
+        // If player disconnected in the meantime, just exit.
+        if (!playerService.TryGet(sessionId, out PositionProperty positionProperty))
+        {
+            return;
+        }
+        if (!playerService.TryGet(sessionId, out SubRootIdProperty subRootIdProperty))
+        {
+            return;
+        }
+        if (!playerService.TryGet(sessionId, out CheckpointPositionProperty checkpointPositionProperty))
+        {
+            return;
+        }
+        if (!playerService.TryGet(sessionId, out CheckpointSubRootIdProperty checkpointSubRootIdProperty))
+        {
+            return;
+        }
 
         // Remember previous location.
         NitroxVector3 positionFrom = positionProperty.Value;
-        playerService.Get<CheckpointPositionProperty>(sessionId).Value = positionFrom;
-        playerService.Get<CheckpointSubRootIdProperty>(sessionId).Value = subRootIdProperty.Value;
+        checkpointPositionProperty.Value = positionFrom;
+        checkpointSubRootIdProperty.Value = subRootIdProperty.Value;
 
         // Set new location.
         positionProperty.Value = destination;

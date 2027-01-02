@@ -23,24 +23,49 @@ internal sealed class SetIntroCinematicModeProcessor(PlayerService playerService
             return;
         }
 
-        packet.PartnerId = null; // Resetting incoming packets just to be safe we don't relay any PartnerId. Server has only authority.
-        playerService.Get<IntroCinematicModeProperty>(context.Sender).Value = packet.Mode;
+        // Resetting incoming packets just to be safe we don't relay any PartnerId. Server has only authority.
+        packet.PartnerId = null;
+
+        // Fetch all properties here in case player drops out...
+        if (!playerService.TryGet(context.Sender, out IntroCinematicModeProperty senderIntroProperty))
+        {
+            return;
+        }
+        if (!playerService.TryGet(context.Sender, out NameProperty senderNameProperty))
+        {
+            return;
+        }
+
+        senderIntroProperty.Value = packet.Mode;
         await context.SendToOthersAsync(packet);
-        logger.ZLogDebug($"IntroCinematicMode set to {packet.Mode} for {playerService.Get<NameProperty>(context.Sender).Value}");
+        logger.ZLogDebug($"IntroCinematicMode set to '{packet.Mode}' for '{senderNameProperty.Value}' #{context.Sender}");
 
         SessionId[] allWaitingPlayers = playerService.GetSessionsWhereProperty<IntroCinematicModeProperty>(property => property.Value == IntroCinematicMode.WAITING).ToArray();
         if (allWaitingPlayers.Length >= 2)
         {
             SessionId playerA = allWaitingPlayers[0];
             SessionId playerB = allWaitingPlayers[1];
+            if (!playerService.TryGet(playerA, out NameProperty playerANameProperty))
+            {
+                return;
+            }
+            if (!playerService.TryGet(playerB, out NameProperty playerBNameProperty))
+            {
+                return;
+            }
+            if (!playerService.TryGet(playerA, out IntroCinematicModeProperty playerAIntroProperty))
+            {
+                return;
+            }
+            if (!playerService.TryGet(playerB, out IntroCinematicModeProperty playerBIntroProperty))
+            {
+                return;
+            }
 
-            logger.ZLogInformation($"Starting IntroCinematic for {playerService.Get<NameProperty>(allWaitingPlayers[0]).Value} #{playerA} and {playerService.Get<NameProperty>(allWaitingPlayers[1]).Value} #{playerB}");
-
-            playerService.Get<IntroCinematicModeProperty>(allWaitingPlayers[0]).Value = playerService.Get<IntroCinematicModeProperty>(allWaitingPlayers[1]).Value = IntroCinematicMode.START;
-
+            logger.ZLogInformation($"Starting IntroCinematic for '{playerANameProperty.Value}' #{playerA} and '{playerBNameProperty.Value}' #{playerB}");
+            playerAIntroProperty.Value = playerBIntroProperty.Value = IntroCinematicMode.START;
             await context.SendToAllAsync(new SetIntroCinematicMode(playerA, IntroCinematicMode.START, playerB));
             await context.SendToAllAsync(new SetIntroCinematicMode(playerB, IntroCinematicMode.START, playerA));
-
             await escapePodManager.SetupIntroSequenceAsync(playerA, playerB);
         }
     }

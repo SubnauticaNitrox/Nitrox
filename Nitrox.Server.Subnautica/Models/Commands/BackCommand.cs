@@ -1,6 +1,5 @@
 ﻿using System.ComponentModel;
 using Nitrox.Model.DataStructures.GameLogic;
-using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Server.Subnautica.Models.Administration;
 using Nitrox.Server.Subnautica.Models.Commands.Core;
 using Nitrox.Server.Subnautica.Models.PlayerProperties.Connected;
@@ -18,14 +17,21 @@ internal sealed class BackCommand(PlayerService playerService, ITeleport telepor
     [Description("Teleports you back on your last location")]
     public async Task Execute(ICommandContext context)
     {
-        NitroxVector3 checkpointPosition = playerService.Get<CheckpointPositionProperty>(context.OriginId).Value;
-        if (checkpointPosition == new CheckpointPositionProperty().Value)
+        if (!playerService.TryGet(context.OriginId, out CheckpointPositionProperty checkpointPositionProperty))
+        {
+            return;
+        }
+        if (!checkpointPositionProperty.Value.HasValue)
         {
             await context.ReplyAsync("No previous location...");
             return;
         }
+        if (!playerService.TryGet(context.OriginId, out CheckpointSubRootIdProperty checkpointSubRootIdProperty))
+        {
+            return;
+        }
 
-        await teleporter.TeleportAsync(context.OriginId, checkpointPosition, playerService.Get<CheckpointSubRootIdProperty>(context.OriginId).Value);
-        await context.ReplyAsync($"Teleported back to {checkpointPosition}");
+        await teleporter.TeleportAsync(context.OriginId, checkpointPositionProperty.Value.Value, checkpointSubRootIdProperty.Value);
+        await context.ReplyAsync($"Teleported back to {checkpointPositionProperty}");
     }
 }

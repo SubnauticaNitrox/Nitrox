@@ -15,10 +15,16 @@ internal sealed class WeldActionProcessor(SimulationOwnershipData simulationOwne
     public async Task Process(AuthProcessorContext context, WeldAction packet)
     {
         SessionId? simulatingPlayer = simulationOwnershipData.GetSessionIdForLock(packet.Id);
-        if (simulatingPlayer.HasValue)
+        if (!simulatingPlayer.HasValue)
         {
-            logger.ZLogDebug($"Send {nameof(WeldAction)} to simulating player {playerService.Get<NameProperty>(simulatingPlayer.Value).Value} for entity {packet.Id}");
-            await context.SendAsync(packet, simulatingPlayer.Value);
+            return;
         }
+        if (!playerService.TryGet(simulatingPlayer.Value, out NameProperty nameProperty))
+        {
+            return;
+        }
+
+        logger.ZLogDebug($"Send {nameof(WeldAction)} to simulating player '{nameProperty.Value}' #{simulatingPlayer.Value} for entity {packet.Id}");
+        await context.SendAsync(packet, simulatingPlayer.Value);
     }
 }

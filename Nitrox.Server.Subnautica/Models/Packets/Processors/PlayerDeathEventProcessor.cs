@@ -14,14 +14,35 @@ internal sealed class PlayerDeathEventProcessor(PlayerService playerService, IOp
 
     public async Task Process(AuthProcessorContext context, PlayerDeathEvent packet)
     {
+        if (!playerService.TryGet(context.Sender, out IsPermaDeathProperty isPermaDeathProperty))
+        {
+            return;
+        }
+        if (!playerService.TryGet(context.Sender, out CheckpointPositionProperty checkpointPositionProperty))
+        {
+            return;
+        }
+        if (!playerService.TryGet(context.Sender, out SubRootIdProperty subRootIdProperty))
+        {
+            return;
+        }
+        if (!playerService.TryGet(context.Sender, out CheckpointSubRootIdProperty checkpointSubRootIdProperty))
+        {
+            return;
+        }
+        if (!playerService.TryGet(context.Sender, out PermissionsProperty permissionsProperty))
+        {
+            return;
+        }
+
         if (options.Value.IsHardcore())
         {
-            playerService.Get<IsPermaDeathProperty>(context.Sender).Value = true;
+            isPermaDeathProperty.Value = true;
             await context.ReplyAsync(new PlayerKicked("Permanent death from hardcore mode"));
         }
-        playerService.Get<CheckpointPositionProperty>(context.Sender).Value = packet.DeathPosition;
-        playerService.Get<CheckpointSubRootIdProperty>(context.Sender).Value = playerService.Get<SubRootIdProperty>(context.Sender).Value;
-        if (playerService.Get<PermissionsProperty>(context.Sender).Value > Perms.MODERATOR)
+        checkpointPositionProperty.Value = packet.DeathPosition;
+        checkpointSubRootIdProperty.Value = subRootIdProperty.Value;
+        if (permissionsProperty.Value >= Perms.MODERATOR)
         {
             await context.ReplyAsync(new ChatMessage((SessionId)SessionId.SERVER_ID, "You can use /back to go to your death location"));
         }

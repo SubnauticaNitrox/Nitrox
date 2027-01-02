@@ -141,15 +141,17 @@ internal sealed partial class PlayerService(
 
         // TODO: Better authentication than player name ...
         PeerId? assignedPlayerIdForSession = await TryGetPeerIdAsync(playerName);
-
-        (PeerId assignedPeerId, PlayerContext playerContext) = await CreateOrResetPlayerDataAsync(sessionId, assignedPlayerIdForSession, playerName, playerSettings);
-
-        if (Get<IsPermaDeathProperty>(assignedPeerId).Value && options.Value.IsHardcore())
+        // If it's a returning player...
+        if (assignedPlayerIdForSession.HasValue)
         {
-            MultiplayerSessionReservationState rejectedState = MultiplayerSessionReservationState.REJECTED | MultiplayerSessionReservationState.HARDCORE_PLAYER_DEAD;
-            return new MultiplayerSessionReservation(sessionId, rejectedState);
+            if (Get<IsPermaDeathProperty>(assignedPlayerIdForSession.Value).Value && options.Value.IsHardcore())
+            {
+                MultiplayerSessionReservationState rejectedState = MultiplayerSessionReservationState.REJECTED | MultiplayerSessionReservationState.HARDCORE_PLAYER_DEAD;
+                return new MultiplayerSessionReservation(sessionId, rejectedState);
+            }
         }
 
+        (PeerId assignedPeerId, PlayerContext playerContext) = await CreateOrResetPlayerDataAsync(sessionId, assignedPlayerIdForSession, playerName, playerSettings);
         AddSession(sessionId, assignedPeerId, playerContext);
 
         return new MultiplayerSessionReservation(sessionId);
@@ -173,7 +175,7 @@ internal sealed partial class PlayerService(
         try
         {
             await using FileStream stream = File.OpenRead(FilePath);
-            JsonDocument document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+            using JsonDocument document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
             JsonElement playersElement = document.RootElement.GetProperty("Players");
             foreach (JsonElement playerElement in playersElement.EnumerateArray())
             {
