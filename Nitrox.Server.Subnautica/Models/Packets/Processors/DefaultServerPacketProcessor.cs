@@ -13,7 +13,9 @@ internal sealed class DefaultServerPacketProcessor(PlayerService playerService, 
     private readonly HashSet<Type> defaultPacketProcessorBlacklist =
     [
         typeof(GameModeChanged),
-        typeof(DropSimulationOwnership)
+        typeof(DropSimulationOwnership),
+        typeof(ServerStopped),
+        typeof(PlayerKicked)
     ];
 
     private readonly PlayerService playerService = playerService;

@@ -46,9 +46,9 @@ public class PlayerCinematics
 
     public void SetLocalIntroCinematicMode(IntroCinematicMode introCinematicMode)
     {
-        if (!localPlayer.SessionId.HasValue)
+        if (localPlayer.SessionId is not { IsPlayer: true })
         {
-            Log.Error($"{nameof(SessionId)} was null while setting IntroCinematicMode to {introCinematicMode}");
+            Log.Error($"{nameof(SessionId)} was invalid while setting IntroCinematicMode to {introCinematicMode}");
             return;
         }
 
@@ -62,7 +62,7 @@ public class PlayerCinematics
         // This method can be called before client is joined. To prevent sending as an unauthenticated packet we delay it.
         if (Multiplayer.Joined)
         {
-            packetSender.Send(new SetIntroCinematicMode(localPlayer.SessionId.Value, introCinematicMode));
+            packetSender.Send(new SetIntroCinematicMode(localPlayer.SessionId, introCinematicMode));
             return;
         }
 

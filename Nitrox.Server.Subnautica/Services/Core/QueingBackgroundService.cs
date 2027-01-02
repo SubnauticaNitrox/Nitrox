@@ -20,4 +20,10 @@ internal abstract class QueuingBackgroundService<TActionEntry> : BackgroundServi
             await ExecuteQueuedActionAsync(action, stoppingToken);
         }
     }
+
+    public override void Dispose()
+    {
+        actionQueue.Writer.TryComplete();
+        base.Dispose();
+    }
 }

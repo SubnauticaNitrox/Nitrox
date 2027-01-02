@@ -23,7 +23,7 @@ public class CircularBuffer<T> : IList<T>
     public T this[int index]
     {
         // Proper modulus operator which C# doesn't have. % = remainder operator and doesn't work in reverse for negative numbers.
-        get => data[Math.Abs((index % data.Count + data.Count) % data.Count)];
+        get => data.Count > 0 ? data[Math.Abs((index % data.Count + data.Count) % data.Count)] : throw new ArgumentOutOfRangeException(nameof(index));
         set => throw new NotSupportedException();
     }
 

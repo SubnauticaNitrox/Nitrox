@@ -25,7 +25,7 @@ internal sealed class PromoteCommand(PlayerService playerService) : ICommandHand
             return;
         }
         PermissionsProperty targetPermsProperty = playerService.Get<PermissionsProperty>(targetPlayer);
-        if (context.Permissions < targetPermsProperty.Value)
+        if (context.Permissions <= targetPermsProperty.Value)
         {
             await context.ReplyAsync($"You're not allowed to update {playerService.Get<NameProperty>(targetPlayer).Value}\'s permissions");
             return;

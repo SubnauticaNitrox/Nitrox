@@ -134,9 +134,9 @@ public class uGUI_PlayerPingEntry : uGUI_PingEntry
             Modal.Get<ConfirmModal>()?.Show(GetLocalizedText(muted ? "Nitrox_Unmute" : "Nitrox_Mute", true), () =>
             {
                 GetToggle(MuteObject).SetIsOnWithoutNotify(!toggled);
-                if (player is RemotePlayer remotePlayer)
+                if (player is RemotePlayer { SessionId.IsPlayer: true })
                 {
-                    packetSender.Send(new ServerCommand($"{(toggled ? "" : "un")}mute {player.PlayerName}"));
+                    packetSender.Send(new ServerCommand($"{(toggled ? "" : "un")}mute {player.SessionId}"));
                 }
             });
         });
@@ -144,21 +144,33 @@ public class uGUI_PlayerPingEntry : uGUI_PingEntry
         {
             Modal.Get<ConfirmModal>()?.Show(GetLocalizedText("Nitrox_Kick", true), () =>
             {
-                packetSender.Send(new ServerCommand($"kick {player.PlayerName}"));
+                if (player is not { SessionId.IsPlayer: true })
+                {
+                    return;
+                }
+                packetSender.Send(new ServerCommand($"kick {player.SessionId}"));
             });
         });
         GetToggle(TeleportToObject).onValueChanged.AddListener(delegate (bool toggled)
         {
             Modal.Get<ConfirmModal>()?.Show(GetLocalizedText("Nitrox_TeleportTo", true), () =>
             {
-                packetSender.Send(new ServerCommand($"warp {player.PlayerName}"));
+                if (player is not { SessionId.IsPlayer: true })
+                {
+                    return;
+                }
+                packetSender.Send(new ServerCommand($"warp {player.SessionId}"));
             });
         });
         GetToggle(TeleportToMeObject).onValueChanged.AddListener(delegate (bool toggled)
         {
             Modal.Get<ConfirmModal>()?.Show(GetLocalizedText("Nitrox_TeleportToMe", true), () =>
             {
-                packetSender.Send(new ServerCommand($"warp {player.PlayerName} {localPlayer.PlayerName}"));
+                if (player is not RemotePlayer { SessionId.IsPlayer: true })
+                {
+                    return;
+                }
+                packetSender.Send(new ServerCommand($"warp {player.SessionId} {localPlayer.SessionId}"));
             });
         });
 

@@ -9,7 +9,7 @@ internal sealed class PlayerPingCreatedProcessor(LocalPlayer localPlayer) : ICli
 {
     public Task Process(ClientProcessorContext context, PlayerPingCreated packet)
     {
-        if (localPlayer.SessionId.HasValue && packet.SessionId == localPlayer.SessionId.Value)
+        if (localPlayer.SessionId is { IsPlayer: true } && packet.SessionId == localPlayer.SessionId)
         {
             return Task.CompletedTask;
         }
